@@ -112,7 +112,8 @@ func _build_character(cfg: Dictionary) -> void:
 	var player := AnimationPlayer.new()
 	player.name = "AnimationPlayer"
 	var lib := AnimationLibrary.new()
-	var specs := {"idle": [1.2, 6, 2.0, 0.015], "walk": [0.6, 6, 5.0, 0.03],
+	var walk_len := 0.55 if cfg.name == "Bassem" else 1.15
+	var specs := {"idle": [1.2, 6, 2.0, 0.015], "walk": [walk_len, 6, 0.0, 0.0],
 		"tiptoe": [0.75, 6, 3.0, 0.04], "angry": [0.85, 6, 3.0, 0.03],
 		"react": [1.0, 6, 0.0, 0.0]}
 	for anim_name in cfg.rows:

@@ -808,7 +808,7 @@ func _update_player(delta: float) -> void:
 			AudioManager.play_sfx("whistle")
 	var squash := sin(player_walk_anim*(3.2 if tiptoe else 2.0))*(0.06 if tiptoe else 0.045) if walking else sin(elapsed*2.6)*0.012
 	var crouch := 0.82 if player_hidden else (0.93 if tiptoe else 1.0)
-	_player_sprite.position = Vector2(player_x, FLOOR_Y - absf(sin(player_walk_anim*(1.6 if tiptoe else 1.0))) * (5.0 if tiptoe else 9.0) - _jump_offset)
+	_player_sprite.position = Vector2(player_x, FLOOR_Y - _jump_offset)
 	_player_sprite.rotation = 0.05*player_facing if walking else 0.0
 	_player_sprite.scale.y = crouch*(1.0+squash)
 	if player_hidden:
@@ -867,7 +867,7 @@ func _update_neighbor(delta: float) -> void:
 		neighbor_x = _neighbor_sprite.position.x
 		neighbor_facing = 1 if move_dir > 0 else -1
 		neighbor_walk_anim += delta * 7.5
-		_neighbor_sprite.position = Vector2(neighbor_x, FLOOR_Y - absf(sin(neighbor_walk_anim)) * 5.0)
+		_neighbor_sprite.position = Vector2(neighbor_x, FLOOR_Y)
 		_neighbor_sprite.face(neighbor_facing)
 		# Check soap slip in hallway while walking
 		_check_armed_trap("floor_soap")
