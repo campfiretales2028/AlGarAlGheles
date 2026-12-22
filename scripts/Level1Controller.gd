@@ -504,7 +504,7 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 	else:
 		prop = Sprite2D.new()
 		prop.texture = Icons.get_icon("hide" if kind == "hide" else data.id)
-		var prop_size := 46.0 if kind == "hide" else (58.0 if kind == "pickup" else 66.0)
+		var prop_size := 30.0 if kind == "hide" else (58.0 if kind == "pickup" else 66.0)
 		prop.scale = Vector2.ONE*prop_size/prop.texture.get_width()
 		prop.position = Vector2(data.x,data.y)
 		prop.z_index = 5
