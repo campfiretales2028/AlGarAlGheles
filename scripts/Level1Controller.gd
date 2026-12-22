@@ -1182,7 +1182,7 @@ func _toggle_hide(spot_id: String) -> void:
 	else:
 		player_hidden = true
 		speed_button.visible = true
-		AudioManager.play_sfx("hide")
+		AudioManager.play_sfx({"bed":"bed_springs","plants":"plants_rustle"}.get(spot_id,"hide"))
 		_particles(Vector2(player_x,_player_y(FLOOR_Y-70)),"poof",14,Color(1,1,1,0.85),120.0,60.0)
 		_ring(Vector2(player_x,_player_y(FLOOR_Y-70)),UI.MINT,64.0)
 		_hint_label.text = "إنت في أمان! دوس مسافة أو اتحرك عشان تخرج."
