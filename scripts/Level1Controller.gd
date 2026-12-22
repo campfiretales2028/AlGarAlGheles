@@ -105,6 +105,10 @@ var _bubble_abdo: PanelContainer
 var _bubble_abdo_label: Label
 var _bubble_abdo_timer: float = 0.0
 var _world_badges: Dictionary = {}
+var _world_props: Dictionary = {}
+var _prop_glows: Dictionary = {}
+var _thermo_fill: ColorRect
+var _hud_thought_icon: TextureRect
 var _pending_action: Dictionary = {}
 
 
@@ -318,14 +322,45 @@ func _shadow(width: float) -> Polygon2D:
 	return p
 
 func _badge(kind: String, data: Dictionary, fill: Color) -> void:
-	var b := UI.button(_world_layer,Rect2(data.x-23,data.y-23,46,46),"",_queue_interaction.bind(kind,data))
-	UI.paint(b,fill,UI.INK,UI.INK,23)
-	b.pivot_offset = Vector2(23,23)
-	b.icon = Icons.get_icon("hide" if kind == "hide" else data.id)
-	b.expand_icon = true
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.add_theme_constant_override("icon_max_width",40)
+	# The item itself sits in the room as a realistic prop with a soft glow;
+	# an invisible button over it handles clicks and hover.
+	var key: String = kind+"_"+data.id
+	var glow := Sprite2D.new()
+	glow.texture = _radial_texture(Color(1,1,1,0.85),Color(1,1,1,0))
+	glow.position = Vector2(data.x,data.y)
+	glow.scale = Vector2.ONE*0.34
+	glow.modulate = Color(fill,0.38)
+	var glow_mat := CanvasItemMaterial.new()
+	glow_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = glow_mat
+	glow.z_index = 4
+	_world_layer.add_child(glow)
+	_prop_glows[key] = glow
+	var prop := Sprite2D.new()
+	prop.texture = Icons.get_icon("hide" if kind == "hide" else data.id)
+	var prop_size := 46.0 if kind == "hide" else (58.0 if kind == "pickup" else 66.0)
+	prop.scale = Vector2.ONE*prop_size/prop.texture.get_width()
+	prop.position = Vector2(data.x,data.y)
+	prop.z_index = 5
+	var prop_mat := CanvasItemMaterial.new()
+	prop_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	prop.material = prop_mat
+	prop.set_meta("base_scale",prop.scale)
+	prop.set_meta("base_y",data.y)
+	_world_layer.add_child(prop)
+	_world_props[key] = prop
+	var b := UI.button(_world_layer,Rect2(data.x-34,data.y-34,68,68),"",_queue_interaction.bind(kind,data))
+	UI.paint(b,Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,0),34)
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		var sb: StyleBoxFlat = b.get_theme_stylebox(state).duplicate()
+		sb.shadow_size = 0
+		sb.shadow_offset = Vector2.ZERO
+		b.add_theme_stylebox_override(state,sb)
+	b.z_index = 6
 	b.mouse_entered.connect(func():
+		prop.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(prop,"scale",prop.get_meta("base_scale")*1.22,0.16)
+		glow.modulate.a = 0.75
 		if kind == "pickup":
 			var info := GameState.get_item_info(data.id)
 			_hint_label.text = info.name+"   •   "+info.hint
@@ -333,7 +368,16 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 			_hint_label.text = GameState.get_target_name(data.id)+"   •   "+("المقلب جاهز!" if data.armed else "محتاج "+GameState.get_item_info(data.needs).name)
 		else: _hint_label.text = "استخبّى هنا لحد ما عبده يعدّي"
 	)
-	_world_badges[kind+"_"+data.id] = b
+	b.mouse_exited.connect(func():
+		prop.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(prop,"scale",prop.get_meta("base_scale"),0.14)
+		glow.modulate.a = 0.38
+	)
+	_world_badges[key] = b
+
+func _hide_prop(kind: String, id: String) -> void:
+	var key := kind+"_"+id
+	if _world_props.has(key): _world_props[key].visible = false
+	if _prop_glows.has(key): _prop_glows[key].visible = false
 
 func _create_speech_bubble(bg_col: Color, border_col: Color) -> Dictionary:
 	var panel := PanelContainer.new()
@@ -385,29 +429,63 @@ func _icon(parent: Node, id: String, rect: Rect2) -> TextureRect:
 func _build_ui() -> void:
 	_ui_layer = CanvasLayer.new()
 	add_child(_ui_layer)
+	# Slim top bar: pause, Abdo's route, hint, level title.
 	var top := UI.panel(_ui_layer,Rect2(-4,-5,1288,79),UI.PANEL,UI.GOLD,0)
-	UI.button(top,Rect2(23,19,94,44),"توقيف",_pause,false,17)
-	_timer_label = UI.label(top,Rect2(123,10,136,58),"",29,UI.GOLD)
+	UI.button(top,Rect2(23,17,94,44),"توقيف",_pause,false,17)
+	route = UI.label(top,Rect2(290,4,700,34),"",18,UI.GOLD)
+	_hint_label = UI.label(top,Rect2(240,38,800,34),"ابدأ بالملح فوق البوتاجاز، وبعدها دوس على البرّاد. الوقت هيبدأ مع أول حركة.",16)
+	UI.label(top,Rect2(1065,13,207,52),"تحدّي سريع" if GameState.fast else "ليلة الماتش",24,UI.GOLD)
+	# Bottom HUD in the classic neighbour layout: thought bubble + anger
+	# thermometer on the left, inventory tray in the middle, clock and
+	# counters on the right.
+	var bottom := UI.panel(_ui_layer,Rect2(-4,574,1288,152),Color("#0d2f3d"),UI.GOLD,0)
+	var bubble := UI.panel(bottom,Rect2(16,12,108,76),Color(1,1,1,0.95),UI.INK,30)
+	_hud_thought_icon = _icon(bubble,"sofa",Rect2(26,8,56,56))
+	_hud_thought_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var face := TextureRect.new()
+	var abdo_tex: Texture2D = preload("res://assets/art/abdo.png")
+	var atlas := AtlasTexture.new()
+	atlas.atlas = abdo_tex
+	atlas.region = Rect2(abdo_tex.get_width()*0.20,abdo_tex.get_height()*0.015,abdo_tex.get_width()*0.52,abdo_tex.get_height()*0.255)
+	face.texture = atlas
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.position = Vector2(24,86)
+	face.size = Vector2(84,60)
+	bottom.add_child(face)
+	# Anger thermometer.
+	var thermo := UI.panel(bottom,Rect2(136,14,24,104),UI.INK,UI.PAPER,12)
+	_thermo_fill = ColorRect.new()
+	_thermo_fill.color = UI.RED
+	_thermo_fill.position = Vector2(4,100)
+	_thermo_fill.size = Vector2(16,0)
+	thermo.add_child(_thermo_fill)
+	var bulb := UI.panel(bottom,Rect2(130,112,36,36),UI.RED,UI.PAPER,18)
+	_rage_label = UI.label(bottom,Rect2(124,117,48,26),"",14,Color.WHITE)
+	# Inventory tray: items lie in slots, first item rightmost.
+	UI.panel(bottom,Rect2(186,14,700,124),Color("#123f52"),Color("#478290"),22)
+	UI.label(bottom,Rect2(186,10,700,26),"شنطة باسم",16,UI.GOLD)
+	for i in 5:
+		var slot := UI.button(bottom,Rect2(745-i*132,40,124,90),"",_select_inventory_slot.bind(i),false,15)
+		slot.expand_icon = false
+		slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot.add_theme_constant_override("icon_max_width",62)
+		var slot_label := UI.label(slot,Rect2(0,62,124,26),"",15)
+		slot_label.name = "SlotLabel"
+		slot_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_inv_buttons.append(slot)
+	# Right cluster: clock, hearts, pranks, hide / speed.
+	var cluster := UI.panel(bottom,Rect2(902,14,362,124),Color("#123f52"),Color("#478290"),22)
+	_icon(cluster,"clock",Rect2(292,10,46,46))
+	_timer_label = UI.label(cluster,Rect2(150,8,140,50),"",32,UI.GOLD)
 	_timer_label.text_direction = Control.TEXT_DIRECTION_LTR
 	for i in MAX_HEARTS:
-		hearts_ui.append(_icon(top,"heart",Rect2(267+i*37,23,36,36)))
-	_rage_label = UI.label(top,Rect2(405,8,218,33),"",17)
-	_rage_bar = _bar(top,Rect2(405,45,218,16),UI.RED)
-	_pranks_label = UI.label(top,Rect2(636,15,175,48),"",19,UI.MINT)
-	route = UI.label(top,Rect2(804,16,259,46),"",17)
-	UI.label(top,Rect2(1065,13,207,52),"تحدّي سريع" if GameState.fast else "ليلة الماتش",24,UI.GOLD)
-	var bottom := UI.panel(_ui_layer,Rect2(-4,580,1288,146),UI.INK,UI.GOLD,0)
-	speed_button = UI.button(bottom,Rect2(1063,20,187,49),"سرّع الوقت ×٤",_speed,true,17)
+		hearts_ui.append(_icon(cluster,"heart",Rect2(320-i*34,64,30,30)))
+	_pranks_label = UI.label(cluster,Rect2(130,60,104,40),"",17,UI.MINT)
+	_rage_bar = _bar(cluster,Rect2(18,104,326,12),UI.RED)
+	UI.button(cluster,Rect2(18,14,118,44),"استخبّى",_try_quick_hide,false,17)
+	speed_button = UI.button(cluster,Rect2(18,62,118,40),"سرّع ×٤",_speed,true,16)
 	speed_button.visible = false
-	var bag := UI.label(bottom,Rect2(1080,16,188,56),"شنطة باسم",23,UI.GOLD)
-	speed_button.visibility_changed.connect(func(): bag.visible = not speed_button.visible)
-	for i in 5:
-		var slot := UI.button(bottom,Rect2(866-i*178,20,166,49),"",_select_inventory_slot.bind(i),false,16)
-		slot.expand_icon = true
-		slot.add_theme_constant_override("icon_max_width",36)
-		_inv_buttons.append(slot)
-	UI.button(bottom,Rect2(29,20,110,49),"استخبّى",_try_quick_hide,false,17)
-	_hint_label = UI.label(bottom,Rect2(15,80,1250,45),"ابدأ بالملح الأصفر فوق البوتاجاز، وبعدها دوس على البرّاد. الوقت هيبدأ مع أول حركة.",18)
 	_refresh_inventory_ui()
 
 func _speed() -> void:
@@ -507,6 +585,8 @@ func _update_thought() -> void:
 	var idx := (neighbor_routine_idx + (1 if neighbor_wait_timer > 0 else 0)) % neighbor_routine.size()
 	var target: String = neighbor_routine[idx].target
 	_thought_icon.texture = Icons.get_icon(target if target != "" else "clock")
+	if _hud_thought_icon:
+		_hud_thought_icon.texture = _thought_icon.texture
 	var bob := sin(elapsed*3.2)*4.0
 	_thought.position = Vector2(clampf(neighbor_x+34,8,VIEW_W-92),FLOOR_Y-262+bob)
 	_thought.scale = Vector2.ONE*(1.0+0.05*sin(elapsed*3.2))
@@ -800,6 +880,7 @@ func _check_armed_trap(target_id: String) -> bool:
 				var badge: Button = _world_badges.get("target_" + t.id)
 				if badge != null:
 					badge.visible = false
+				_hide_prop("target",t.id)
 				if rage >= RAGE_GOAL:
 					win_delay_timer = 1.6
 				return true
@@ -872,6 +953,7 @@ func _execute_pending_action() -> void:
 				var badge: Button = _world_badges.get("pickup_" + data.id)
 				if badge != null:
 					badge.visible = false
+				_hide_prop("pickup",data.id)
 				AudioManager.play_sfx("sfx_pickup")
 				_particles(Vector2(data.x,data.y),"spark",16,UI.GOLD,150.0,120.0)
 				_ring(Vector2(data.x,data.y),UI.GOLD,52.0)
@@ -946,32 +1028,39 @@ func _refresh_inventory_ui() -> void:
 	for i in _inv_buttons.size():
 		var btn := _inv_buttons[i]
 		btn.disabled = i >= inventory.size()
+		var slot_label: Label = btn.get_node("SlotLabel")
 		if btn.disabled:
 			btn.text = str(i+1)
+			slot_label.text = ""
 			btn.icon = null
 			UI.paint(btn,Color("#0b2936"),UI.PANEL,Color("#719396"))
 		else:
 			var id := inventory[i]
 			btn.icon = Icons.get_icon(id)
-			btn.text = GameState.get_item_info(id).name
+			btn.text = ""
+			slot_label.text = GameState.get_item_info(id).name
+			slot_label.add_theme_color_override("font_color",UI.INK if selected_item == id else UI.PAPER)
 			var chosen := selected_item == id
 			UI.paint(btn,UI.GOLD if chosen else UI.PANEL,UI.GOLD,UI.INK if chosen else UI.PAPER)
 
 func _update_badge_highlights() -> void:
 	for t in prank_targets:
-		var b: Button = _world_badges["target_"+t.id]
 		if t.done: continue
 		var ready := inventory.has(t.needs)
-		var state := "done" if t.armed else ("ready" if ready else "locked")
-		if b.get_meta("state","") != state:
-			b.set_meta("state",state)
-			b.icon = Icons.get_icon("done" if t.armed else t.id)
-			UI.paint(b,UI.MINT if t.armed else (UI.GOLD if ready else Color("#aedcff")),UI.PAPER if ready else UI.INK,UI.INK,23)
-		b.scale = Vector2.ONE*(1.14+sin(elapsed*7)*0.10 if ready and selected_item == t.needs else (1.06 if ready else 0.91))
+		var glow: Sprite2D = _prop_glows["target_"+t.id]
+		var prop: Sprite2D = _world_props["target_"+t.id]
+		glow.modulate = Color(UI.MINT,0.7) if t.armed else (Color(UI.GOLD,0.65) if ready else Color("#aedcff",0.3))
+		var pulse := 1.0+0.09*sin(elapsed*7) if ready and selected_item == t.needs else 1.0
+		prop.scale = prop.get_meta("base_scale")*pulse
+		prop.modulate = Color(0.75,1.15,0.9) if t.armed else Color.WHITE
 	for h in hiding_spots:
-		_world_badges["hide_"+h.id].scale = Vector2.ONE*(1.2 if h.id == hidden_spot_id else 1.0)
+		var prop: Sprite2D = _world_props["hide_"+h.id]
+		prop.scale = prop.get_meta("base_scale")*(1.25 if h.id == hidden_spot_id else 1.0+0.05*sin(elapsed*3))
 	for p in pickups:
-		_world_badges["pickup_"+p.id].position.y = p.y-23+sin(elapsed*3+p.x)*3
+		if p.collected: continue
+		var prop: Sprite2D = _world_props["pickup_"+p.id]
+		prop.position.y = prop.get_meta("base_y")+sin(elapsed*3+p.x)*3.5
+		_prop_glows["pickup_"+p.id].position.y = prop.position.y
 
 func _refresh_hud() -> void:
 	if _rage_bar.value != rage:
@@ -981,7 +1070,11 @@ func _refresh_hud() -> void:
 		_rage_label.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(_rage_label,"scale",Vector2.ONE,0.4)
 	else:
 		_rage_bar.value = rage
-	_rage_label.text = "غيظ عبده   \u200e%d%%" % rage
+	_rage_label.text = "\u200e%d%%" % rage
+	if _thermo_fill:
+		var fill_h := rage/100.0*96.0
+		_thermo_fill.size.y = fill_h
+		_thermo_fill.position.y = 100.0-fill_h
 	_pranks_label.text = "المقالب   %d من 5" % pranks_triggered
 	for i in hearts_ui.size():
 		hearts_ui[i].modulate = Color.WHITE if i < hearts else Color(0.3,0.3,0.3,0.5)
@@ -1003,7 +1096,7 @@ func _fly_to_bag(data: Dictionary) -> void:
 	sprite.z_index = 40
 	add_child(sprite)
 	var slot := clampi(inventory.size()-1,0,4)
-	var target := Vector2(866-slot*178+83,624)
+	var target := Vector2(807-slot*132,638)
 	var tw := sprite.create_tween()
 	tw.tween_property(sprite,"position",Vector2((data.x+target.x)/2.0,minf(data.y,target.y)-130.0),0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(sprite,"position",target,0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
