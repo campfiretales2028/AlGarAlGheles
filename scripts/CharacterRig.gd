@@ -51,6 +51,7 @@ func _masked(img: Image, rect: Rect2, feather: float) -> ImageTexture:
 				if c.a > 0.0:
 					c.a *= a
 					out.set_pixel(x, yy, c)
+	out.generate_mipmaps()
 	return ImageTexture.create_from_image(out)
 
 func _pivot(at_frac: Vector2) -> Node2D:
