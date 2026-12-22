@@ -1,23 +1,22 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/Level1Controller.gd" id="99_ctrl"]
+[ext_resource type="Script" path="res://scripts/Level1Controller.gd" id="1_ipmer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/Bassem.tscn" id="2_av1gt"]
+[ext_resource type="Script" path="res://scripts/CharacterBody.gd" id="3_r7dij"]
+[ext_resource type="PackedScene" path="res://scenes/characters/Abdo.tscn" id="4_2ouud"]
+[ext_resource type="PackedScene" path="res://scenes/Prop.tscn" id="5_i2gr7"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/salt.png" id="6_t46sy"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/soap.png" id="7_thv4y"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/horn.png" id="8_u4kti"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/glue.png" id="9_0ybwg"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/wrench.png" id="10_xgw5r"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/kettle.png" id="11_ntbnh"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/floor_soap.png" id="12_gumju"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/breaker.png" id="13_vbuca"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/sofa.png" id="14_um3md"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/chair.png" id="15_wnofu"]
 
-[ext_resource type="PackedScene" path="res://scenes/characters/Bassem.tscn" id="1_0xqs2"]
-[ext_resource type="Script" path="res://scripts/CharacterBody.gd" id="2_ipmer"]
-[ext_resource type="PackedScene" path="res://scenes/characters/Abdo.tscn" id="3_av1gt"]
-[ext_resource type="PackedScene" path="res://scenes/Prop.tscn" id="4_r7dij"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/salt.png" id="5_2ouud"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/soap.png" id="6_i2gr7"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/horn.png" id="7_t46sy"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/glue.png" id="8_thv4y"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/wrench.png" id="9_u4kti"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/kettle.png" id="10_0ybwg"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/floor_soap.png" id="11_xgw5r"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/breaker.png" id="12_ntbnh"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/sofa.png" id="13_gumju"]
-[ext_resource type="Texture2D" path="res://assets/art/tools/chair.png" id="14_vbuca"]
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_um3md"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_qwon6"]
 size = Vector2(2560, 40)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_hyiun"]
@@ -44,218 +43,229 @@ _data = {
 &"bob": SubResource("Animation_bmk6d")
 }
 
-[node name="Level1" type="Node2D" unique_id=635156626]
-script = ExtResource("99_ctrl")
+[node name="Level1" type="Node2D" unique_id=1347358082]
+script = ExtResource("1_ipmer")
 
-[node name="Floor" type="StaticBody2D" parent="." unique_id=87649407]
+[node name="Floor" type="StaticBody2D" parent="." unique_id=1697940767]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor" unique_id=1825300578]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor" unique_id=2009413242]
 position = Vector2(640, 578)
-shape = SubResource("RectangleShape2D_um3md")
+shape = SubResource("RectangleShape2D_qwon6")
 
-[node name="Bassem" type="CharacterBody2D" parent="." unique_id=653029574 instance=ExtResource("1_0xqs2")]
+[node name="Bassem" type="CharacterBody2D" parent="." unique_id=1577360348 instance=ExtResource("2_av1gt")]
 z_index = 7
 position = Vector2(150, 556)
 collision_layer = 2
-script = ExtResource("2_ipmer")
+script = ExtResource("3_r7dij")
 
-[node name="Abdo" type="CharacterBody2D" parent="." unique_id=947988928 instance=ExtResource("3_av1gt")]
+[node name="Abdo" type="CharacterBody2D" parent="." unique_id=1068684489 instance=ExtResource("4_2ouud")]
 z_index = 7
 position = Vector2(740, 556)
 collision_layer = 2
-script = ExtResource("2_ipmer")
+script = ExtResource("3_r7dij")
 move_speed = 125.0
 faces_left = true
 
-[node name="Props" type="Node2D" parent="." unique_id=1622949966]
+[node name="Props" type="Node2D" parent="." unique_id=123237796]
 z_index = 5
 
-[node name="pickup_salt" type="Area2D" parent="Props" unique_id=464170789 instance=ExtResource("4_r7dij")]
+[node name="pickup_salt" parent="Props" unique_id=1997336288 instance=ExtResource("5_i2gr7")]
 position = Vector2(108, 286)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "pickup"
 metadata/id = "salt"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_salt" unique_id=880417391]
+[node name="Sprite2D" parent="Props/pickup_salt" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.15104167, 0.15104167)
-texture = ExtResource("5_2ouud")
+texture = ExtResource("6_t46sy")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_salt" unique_id=1458702437]
+[node name="CollisionShape2D" parent="Props/pickup_salt" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_salt" unique_id=798357245]
+[node name="AnimationPlayer" parent="Props/pickup_salt" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
 
-[node name="pickup_soap" type="Area2D" parent="Props" unique_id=275704619 instance=ExtResource("4_r7dij")]
+[node name="pickup_soap" parent="Props" unique_id=404696210 instance=ExtResource("5_i2gr7")]
 position = Vector2(236, 388)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "pickup"
 metadata/id = "soap"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_soap" unique_id=69919556]
+[node name="Sprite2D" parent="Props/pickup_soap" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.15104167, 0.15104167)
-texture = ExtResource("6_i2gr7")
+texture = ExtResource("7_thv4y")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_soap" unique_id=847648558]
+[node name="CollisionShape2D" parent="Props/pickup_soap" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_soap" unique_id=1698799451]
+[node name="AnimationPlayer" parent="Props/pickup_soap" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
 
-[node name="pickup_horn" type="Area2D" parent="Props" unique_id=1138984789 instance=ExtResource("4_r7dij")]
+[node name="pickup_horn" parent="Props" unique_id=1643224679 instance=ExtResource("5_i2gr7")]
 position = Vector2(397, 424)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "pickup"
 metadata/id = "horn"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_horn" unique_id=1700880371]
+[node name="Sprite2D" parent="Props/pickup_horn" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.15104167, 0.15104167)
-texture = ExtResource("7_t46sy")
+texture = ExtResource("8_u4kti")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_horn" unique_id=1040709474]
+[node name="CollisionShape2D" parent="Props/pickup_horn" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_horn" unique_id=1486905846]
+[node name="AnimationPlayer" parent="Props/pickup_horn" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
 
-[node name="pickup_glue" type="Area2D" parent="Props" unique_id=59950801 instance=ExtResource("4_r7dij")]
+[node name="pickup_glue" parent="Props" unique_id=405918508 instance=ExtResource("5_i2gr7")]
 position = Vector2(784, 448)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "pickup"
 metadata/id = "glue"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_glue" unique_id=48726373]
+[node name="Sprite2D" parent="Props/pickup_glue" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.15104167, 0.15104167)
-texture = ExtResource("8_thv4y")
+texture = ExtResource("9_0ybwg")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_glue" unique_id=983771144]
+[node name="CollisionShape2D" parent="Props/pickup_glue" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_glue" unique_id=894682854]
+[node name="AnimationPlayer" parent="Props/pickup_glue" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
 
-[node name="pickup_wrench" type="Area2D" parent="Props" unique_id=90652147 instance=ExtResource("4_r7dij")]
+[node name="pickup_wrench" parent="Props" unique_id=559251601 instance=ExtResource("5_i2gr7")]
 position = Vector2(1222, 390)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "pickup"
 metadata/id = "wrench"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_wrench" unique_id=976163372]
+[node name="Sprite2D" parent="Props/pickup_wrench" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.15104167, 0.15104167)
-texture = ExtResource("9_u4kti")
+texture = ExtResource("10_xgw5r")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_wrench" unique_id=1937292127]
+[node name="CollisionShape2D" parent="Props/pickup_wrench" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_wrench" unique_id=387032920]
+[node name="AnimationPlayer" parent="Props/pickup_wrench" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
 
-[node name="target_kettle" type="Area2D" parent="Props" unique_id=3908514 instance=ExtResource("4_r7dij")]
+[node name="target_kettle" parent="Props" unique_id=861636868 instance=ExtResource("5_i2gr7")]
 position = Vector2(72, 380)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "target"
 metadata/id = "kettle"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/target_kettle" unique_id=346376453]
+[node name="Sprite2D" parent="Props/target_kettle" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.171875, 0.171875)
-texture = ExtResource("10_0ybwg")
+texture = ExtResource("11_ntbnh")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_kettle" unique_id=1696180572]
+[node name="CollisionShape2D" parent="Props/target_kettle" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_kettle" unique_id=246089146]
+[node name="AnimationPlayer" parent="Props/target_kettle" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
 
-[node name="target_floor_soap" type="Area2D" parent="Props" unique_id=1518631068 instance=ExtResource("4_r7dij")]
+[node name="target_floor_soap" parent="Props" unique_id=1518770180 instance=ExtResource("5_i2gr7")]
 position = Vector2(485, 518)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "target"
 metadata/id = "floor_soap"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/target_floor_soap" unique_id=1727733424]
+[node name="Sprite2D" parent="Props/target_floor_soap" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.171875, 0.171875)
-texture = ExtResource("11_xgw5r")
+texture = ExtResource("12_gumju")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_floor_soap" unique_id=528911856]
+[node name="CollisionShape2D" parent="Props/target_floor_soap" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_floor_soap" unique_id=1629924907]
+[node name="AnimationPlayer" parent="Props/target_floor_soap" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
 
-[node name="target_breaker" type="Area2D" parent="Props" unique_id=1930554393 instance=ExtResource("4_r7dij")]
+[node name="target_breaker" parent="Props" unique_id=1060746565 instance=ExtResource("5_i2gr7")]
 position = Vector2(378, 308)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "target"
 metadata/id = "breaker"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/target_breaker" unique_id=580530370]
+[node name="Sprite2D" parent="Props/target_breaker" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.171875, 0.171875)
-texture = ExtResource("12_ntbnh")
+texture = ExtResource("13_vbuca")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_breaker" unique_id=2017723866]
+[node name="CollisionShape2D" parent="Props/target_breaker" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_breaker" unique_id=1411832349]
+[node name="AnimationPlayer" parent="Props/target_breaker" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
 
-[node name="target_sofa" type="Area2D" parent="Props" unique_id=500809530 instance=ExtResource("4_r7dij")]
+[node name="target_sofa" parent="Props" unique_id=1299692872 instance=ExtResource("5_i2gr7")]
 position = Vector2(655, 418)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "target"
 metadata/id = "sofa"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/target_sofa" unique_id=1397814812]
+[node name="Sprite2D" parent="Props/target_sofa" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.171875, 0.171875)
-texture = ExtResource("13_gumju")
+texture = ExtResource("14_um3md")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_sofa" unique_id=1676819391]
+[node name="CollisionShape2D" parent="Props/target_sofa" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_sofa" unique_id=1549553408]
+[node name="AnimationPlayer" parent="Props/target_sofa" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
 
-[node name="target_chair" type="Area2D" parent="Props" unique_id=318289087 instance=ExtResource("4_r7dij")]
+[node name="target_chair" parent="Props" unique_id=1953345902 instance=ExtResource("5_i2gr7")]
 position = Vector2(1129, 452)
 collision_layer = 4
 collision_mask = 0
 metadata/kind = "target"
 metadata/id = "chair"
 
-[node name="Sprite2D" type="Sprite2D" parent="Props/target_chair" unique_id=123592764]
+[node name="Sprite2D" parent="Props/target_chair" index="0" unique_id=2014285408]
 texture_filter = 4
 scale = Vector2(0.171875, 0.171875)
-texture = ExtResource("14_vbuca")
+texture = ExtResource("15_wnofu")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_chair" unique_id=119865942]
+[node name="CollisionShape2D" parent="Props/target_chair" index="1" unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_chair" unique_id=1054261048]
+[node name="AnimationPlayer" parent="Props/target_chair" index="2" unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
+
+[editable path="Props/pickup_salt"]
+[editable path="Props/pickup_soap"]
+[editable path="Props/pickup_horn"]
+[editable path="Props/pickup_glue"]
+[editable path="Props/pickup_wrench"]
+[editable path="Props/target_kettle"]
+[editable path="Props/target_floor_soap"]
+[editable path="Props/target_breaker"]
+[editable path="Props/target_sofa"]
+[editable path="Props/target_chair"]

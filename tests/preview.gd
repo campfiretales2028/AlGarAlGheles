@@ -21,7 +21,11 @@ func run():
 		current_scene._world_badges[id].pressed.emit()
 		for i in 32: current_scene._process(0.02)
 	await snap("mid")
+	current_scene._toggle_hide("")
+	current_scene.player_target_x = 63
+	current_scene.neighbor_wait_timer = 0.01
+	await create_timer(0.42).timeout
+	await snap("walk_game")
 	root.get_node("AudioManager").silence()
 	await create_timer(0.5).timeout
 	quit()
-

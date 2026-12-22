@@ -1,11 +1,13 @@
 extends RefCounted
 
-const INK := Color(0.03,0.09,0.14,0.92)
-const PANEL := Color(0.05,0.20,0.27,0.82)
-const GOLD := Color("#ffb84d")
-const PAPER := Color("#fff6e3")
-const MINT := Color("#4fe3c1")
-const RED := Color("#ff6b5e")
+const INK := Color("#17152d")
+const PANEL := Color("#165961")
+const GOLD := Color("#ffbf38")
+const PAPER := Color("#fff1ce")
+const MINT := Color("#72f5cf")
+const RED := Color("#ff594b")
+const SEA := Color("#0b3946")
+const BRASS := Color("#e69735")
 static var font: SystemFont
 
 static func face() -> SystemFont:
@@ -21,7 +23,7 @@ static func style(fill: Color, rim: Color, radius := 14, edge := 2, depth := 4) 
 	s.border_color = rim
 	s.set_border_width_all(edge)
 	s.set_corner_radius_all(radius)
-	s.shadow_color = Color(0.0,0.05,0.10,0.38)
+	s.shadow_color = Color(0.06,0.025,0.09,0.65)
 	s.shadow_size = 2 if depth else 0
 	s.shadow_offset = Vector2(0,depth)
 	return s
@@ -67,7 +69,7 @@ static func button(parent: Node, rect: Rect2, value: String, action: Callable, p
 	b.add_theme_font_size_override("font_size",pts)
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	paint(b,GOLD if primary else PANEL,PAPER if primary else Color("#478290"),INK if primary else PAPER)
+	paint(b,GOLD if primary else PANEL,PAPER if primary else Color("#5ec5b4"),INK if primary else PAPER)
 	b.pivot_offset = rect.size/2
 	b.mouse_entered.connect(func():
 		if not b.disabled:

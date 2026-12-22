@@ -17,11 +17,17 @@ func tick(frames: int):
 		lvl._process(1.0/60)
 
 func click(id: String):
-	lvl._camera.position = Vector2(640,360)
-	lvl._camera.zoom = Vector2.ONE
 	tick(1)
 	var b: Button = lvl._world_badges[id]
-	var pos := root.get_canvas_transform() * b.get_global_rect().get_center()
+	var pos := b.get_global_transform_with_canvas() * (b.size/2)
+	if pos.x < 15 or pos.x > 1265:
+		lvl._toggle_hide("")
+		lvl.player_target_x = b.global_position.x+b.size.x/2
+		for n in 200:
+			tick(1)
+			pos = b.get_global_transform_with_canvas() * (b.size/2)
+			if pos.x >= 15 and pos.x <= 1265: break
+	check(pos.x >= 0 and pos.x <= 1280,"Outside viewport "+id)
 	var motion := InputEventMouseMotion.new()
 	motion.position = pos
 	root.push_input(motion,true)
@@ -71,9 +77,27 @@ func run():
 		tick(240)
 		for id in ["pickup_glue","target_sofa","pickup_wrench","target_chair","target_breaker","hide_wardrobe"]:
 			click(id)
-		tick(4000)
+		lvl._go_to_door(0)
+		for i in 300:
+			tick(1)
+			if lvl.upstairs and lvl.door_time < 0: break
+		check(lvl.upstairs,"Missed stairs")
+		click("target_alarm")
+		tick(96)
+		click("target_pigeons")
+		tick(132)
+		click("hide_plants")
+		check(lvl.player_hidden and lvl.upstairs,"Unable to hide on roof")
+		var saw_abdo := false
+		var saw_return := false
+		for i in 5500:
+			tick(1)
+			if lvl.abdo_upstairs: saw_abdo = true
+			if saw_abdo and not lvl.abdo_upstairs: saw_return = true
+			if lvl.game_over: break
+		check(saw_return,"Abdo did not use both stairs")
 		print("fast=",fast," successful=",lvl.pranks_triggered," hearts=",lvl.hearts," seconds left=",lvl.time_left)
-		check(lvl.game_over and lvl.rage == 100 and state.last_stars == 3 and lvl.pranks_triggered == 5,"Perfect run failed")
+		check(lvl.game_over and lvl.rage == 100 and state.last_stars == 3 and lvl.pranks_triggered == 7,"Perfect run failed")
 		state.best = 0
 		state.load_settings()
 		check(state.best > 0,"Score not saved")

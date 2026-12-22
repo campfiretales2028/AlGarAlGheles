@@ -67,11 +67,14 @@ func _run_tests() -> void:
 			var p_count: int = (pickups_var as Array).size() if pickups_var is Array else -1
 			var t_count: int = (targets_var as Array).size() if targets_var is Array else -1
 			var h_count: int = (hides_var as Array).size() if hides_var is Array else -1
-			var wiring_ok: bool = p_count == 5 and t_count == 5 and h_count == 2
+			var wiring_ok: bool = p_count == 5 and t_count == 7 and h_count == 4
 			print("LEVEL1_WIRING ok=%s pickups=%d targets=%d hides=%d" % [str(wiring_ok).to_lower(), p_count, t_count, h_count])
 			if not wiring_ok:
 				all_ok = false
 			lvl.queue_free()
 
+	await create_timer(0.24).timeout
+	root.get_node("AudioManager").silence()
+	await create_timer(0.5).timeout
 	print("ALL_OK=%s" % str(all_ok).to_lower())
 	quit(0 if all_ok else 1)

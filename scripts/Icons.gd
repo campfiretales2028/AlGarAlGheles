@@ -4,6 +4,9 @@ extends RefCounted
 # Each icon gets a soft drop shadow, a darker ink outline and a white
 # highlight so the props read clearly at badge size (33px) and in bursts.
 const PATHS := {
+	"alarm":'<path fill="#ff5844" d="M3 12Q1 0 12 4ZM20 4Q31 0 29 12Z"/><path d="M9 25l-3 4M23 25l3 4"/><circle cx="16" cy="17" r="11" fill="#fff5cc"/><path d="M16 10v7l5 3" fill="none"/>',
+	"pigeons":'<path fill="#b3d6e8" d="M2 24l8-8Q12 4 22 5Q29 6 26 16Q26 27 12 26Z"/><path fill="#577798" d="M4 19Q26 10 18 21L3 27Z"/><path fill="#ffbf38" d="M26 10l5 4-6 1z"/><circle cx="22" cy="10" r="1"/>',
+	"stairs":'<path fill="#ffc359" d="M3 27v-7h8v-7h8V6h10v21z"/>',
 	"salt":'<ellipse cx="16" cy="29" rx="9" ry="2" fill="#132335" opacity=".18" stroke="none"/><path fill="#ffffff" d="M10 9h12l3 19H7z"/><path fill="#83cfe2" d="M9 10V6Q16 0 23 6v4zM9 22h14"/><path fill="#e8f7fc" d="M11 12h3l1 14h-4z" stroke="none"/><path d="M14 6h.2M18 6h.2"/><path fill="#ff6453" d="M13 15h6l.5 4h-7z"/>',
 	"soap":'<ellipse cx="16" cy="29" rx="8" ry="2" fill="#132335" opacity=".18" stroke="none"/><path fill="#48e4c0" d="M12 10h8q6 5 4 18H8q-2-13 4-18Z"/><path fill="#8ff5dd" d="M12 12q-2 7-1 14h3q-1-8 0-14z" stroke="none"/><path d="M16 10V4h9M12 4h4"/><circle fill="white" cx="16" cy="20" r="4"/><circle fill="#bff3ff" cx="21" cy="14" r="2.4"/><circle fill="#bff3ff" cx="11" cy="26" r="1.8"/>',
 	"horn":'<ellipse cx="15" cy="29" rx="8" ry="2" fill="#132335" opacity=".18" stroke="none"/><path fill="#e93829" d="M9 13l5 15h6l-4-16Z"/><path fill="#ff5241" d="M5 10h9l12-7v19l-12-6H5Z"/><path fill="#ff9a8a" d="M14 9l10-4v4L14 13z" stroke="none"/><path d="M21 7v12M8 10v6"/><path fill="none" stroke="#ffc33a" d="M28 8q3 4 0 8M30 5q4 7 0 14"/>',

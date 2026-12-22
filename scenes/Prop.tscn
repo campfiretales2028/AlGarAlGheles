@@ -24,16 +24,16 @@ _data = {
 &"bob": SubResource("Animation_bmk6d")
 }
 
-[node name="Prop" type="Area2D" unique_id=464170789]
+[node name="Prop" type="Area2D" unique_id=1997336288]
 collision_layer = 4
 collision_mask = 0
 
-[node name="Sprite2D" type="Sprite2D" parent="." unique_id=880417391]
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=2014285408]
 texture_filter = 4
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1458702437]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=135280334]
 shape = SubResource("CircleShape2D_hyiun")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=798357245]
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1117677446]
 libraries/ = SubResource("AnimationLibrary_324rw")
 autoplay = &"bob"
