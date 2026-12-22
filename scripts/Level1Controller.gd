@@ -114,7 +114,6 @@ var _pending_action: Dictionary = {}
 
 const UI = preload("res://scripts/UI.gd")
 const Icons = preload("res://scripts/Icons.gd")
-const CharacterRig = preload("res://scripts/CharacterRig.gd")
 const GRACE := 1.05
 var pause_box: Panel
 var route: Label
@@ -272,8 +271,14 @@ func _build_thought_bubble() -> void:
 		UI.label(plate,Rect2(0,0,104,30),GameState.get_room_name(room.id),15,Color(1,0.95,0.85,0.95))
 	shadow_n = _shadow(49)
 	shadow_p = _shadow(40)
-	_neighbor_sprite = _character(preload("res://assets/art/abdo.png"),neighbor_x,194,ABDO_RIG)
-	_player_sprite = _character(preload("res://assets/art/bassem.png"),player_x,166,BASSEM_RIG)
+	# Editor-authored character scenes (physics bodies + AnimationPlayer).
+	_neighbor_sprite = get_node("Abdo")
+	_player_sprite = get_node("Bassem")
+	for body in [_neighbor_sprite,_player_sprite]:
+		body.reparent(_world_layer)
+		body.set_physics_process(false) # stepped by the level for determinism
+	neighbor_x = _neighbor_sprite.position.x
+	player_x = _player_sprite.position.x
 	_camera = Camera2D.new()
 	_camera.position = Vector2(640,360)
 	add_child(_camera)
@@ -291,37 +296,6 @@ func _build_thought_bubble() -> void:
 	_bubble_abdo = b2.panel
 	_bubble_abdo_label = b2.label
 	_world_layer.add_child(_bubble_abdo)
-
-const BASSEM_RIG := {
-	"head": Vector2(0,0.46), "neck": Vector2(0.62,0.40),
-	"torso": Vector2(0.36,0.68), "waist": Vector2(0.42,0.63),
-	"legs": Vector2(0.58,0.90), "hip": Vector2(0.45,0.63),
-	"feet": Vector2(0.84,1.0), "ankle": Vector2(0.5,0.88),
-	"arm_r": Rect2(0.02,0.38,0.5,0.24), "shoulder_r": Vector2(0.22,0.42),
-	"arm_l": Rect2(0.52,0.36,0.48,0.24), "shoulder_l": Vector2(0.60,0.42),
-	"eyes": [Vector2(0.588,0.252), Vector2(0.756,0.257)], "eye_r": 0.026,
-	"skin": Color("#f2a56b"),
-	"sheet_dir": "res://assets/art/sprites/bassem", "sheet_anims": ["idle","walk","tiptoe","react"]
-}
-const ABDO_RIG := {
-	"head": Vector2(0,0.32), "neck": Vector2(0.40,0.27),
-	"torso": Vector2(0.24,0.63), "waist": Vector2(0.45,0.58),
-	"legs": Vector2(0.55,0.92), "hip": Vector2(0.45,0.60),
-	"feet": Vector2(0.86,1.0), "ankle": Vector2(0.48,0.90),
-	"arm_r": Rect2(0.0,0.28,0.30,0.32), "shoulder_r": Vector2(0.20,0.33),
-	"arm_l": Rect2(0.64,0.28,0.36,0.32), "shoulder_l": Vector2(0.72,0.33),
-	"eyes": [Vector2(0.330,0.145), Vector2(0.450,0.141)], "eye_r": 0.020,
-	"skin": Color("#e8a173"),
-	"sheet_dir": "res://assets/art/sprites/abdo", "sheet_anims": ["idle","walk","angry","react"]
-}
-
-func _character(tex: Texture2D, x: float, height: float, cfg: Dictionary) -> Node2D:
-	var actor: Node2D = CharacterRig.new()
-	actor.z_index = 7
-	actor.position = Vector2(x,FLOOR_Y)
-	_world_layer.add_child(actor)
-	actor.setup(tex,height,cfg)
-	return actor
 
 func _shadow(width: float) -> Polygon2D:
 	var p := Polygon2D.new()
@@ -349,18 +323,24 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 	glow.z_index = 4
 	_world_layer.add_child(glow)
 	_prop_glows[key] = glow
-	var prop := Sprite2D.new()
-	prop.texture = Icons.get_icon("hide" if kind == "hide" else data.id)
-	var prop_size := 46.0 if kind == "hide" else (58.0 if kind == "pickup" else 66.0)
-	prop.scale = Vector2.ONE*prop_size/prop.texture.get_width()
-	prop.position = Vector2(data.x,data.y)
-	prop.z_index = 5
+	var prop: Sprite2D
+	var scene_prop := get_node_or_null("Props/"+key)
+	if scene_prop:
+		scene_prop.reparent(_world_layer)
+		prop = scene_prop.get_node("Sprite2D")
+	else:
+		prop = Sprite2D.new()
+		prop.texture = Icons.get_icon("hide" if kind == "hide" else data.id)
+		var prop_size := 46.0 if kind == "hide" else (58.0 if kind == "pickup" else 66.0)
+		prop.scale = Vector2.ONE*prop_size/prop.texture.get_width()
+		prop.position = Vector2(data.x,data.y)
+		prop.z_index = 5
+		_world_layer.add_child(prop)
 	var prop_mat := CanvasItemMaterial.new()
 	prop_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	prop.material = prop_mat
 	prop.set_meta("base_scale",prop.scale)
 	prop.set_meta("base_y",data.y)
-	_world_layer.add_child(prop)
 	_world_props[key] = prop
 	var b := UI.button(_world_layer,Rect2(data.x-34,data.y-34,68,68),"",_queue_interaction.bind(kind,data))
 	UI.paint(b,Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,0),34)
@@ -444,8 +424,8 @@ func _glass(parent: Node, rect: Rect2, radius := 20) -> Panel:
 	panel.position = rect.position
 	panel.size = rect.size
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.03,0.13,0.19,0.88)
-	st.border_color = Color(1.0,0.77,0.23,0.45)
+	st.bg_color = Color(0.04,0.16,0.22,0.74)
+	st.border_color = Color(1.0,0.72,0.30,0.55)
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(radius)
 	st.shadow_color = Color(0,0,0,0.45)
@@ -624,6 +604,12 @@ func _update_route() -> void:
 	shadow_p.position = Vector2(player_x,FLOOR_Y)
 	shadow_n.position = Vector2(neighbor_x,FLOOR_Y)
 	shadow_p.visible = not player_hidden
+	var p_h := clampf((FLOOR_Y-_player_sprite.position.y)/160.0,0.0,1.0)
+	shadow_p.scale = Vector2.ONE*(1.0-p_h*0.45)
+	shadow_p.modulate.a = 1.0-p_h*0.55
+	var n_h := clampf((FLOOR_Y-_neighbor_sprite.position.y)/160.0,0.0,1.0)
+	shadow_n.scale = Vector2.ONE*(1.0-n_h*0.45)
+	shadow_n.modulate.a = 1.0-n_h*0.55
 	_update_thought()
 	if _tv_light:
 		_tv_light.energy = 0.0 if power_cut_timer > 0 else 0.34+0.14*absf(sin(elapsed*9.0)+0.4*sin(elapsed*23.0))
@@ -753,18 +739,17 @@ func _update_catch(delta: float) -> void:
 		# Abdo lunges in.
 		neighbor_x = lerpf(_catch_from,grab_x,clampf(t/0.35,0,1))
 		neighbor_facing = 1 if player_x > neighbor_x else -1
-		_neighbor_sprite.set_facing(-neighbor_facing)
+		_neighbor_sprite.face(neighbor_facing)
 		_neighbor_sprite.position = Vector2(neighbor_x,FLOOR_Y-absf(sin(t*22.0))*8.0)
-		_neighbor_sprite.pose_catch(t/0.35*0.4)
-		_player_sprite.pose_idle(elapsed,false)
-		_player_sprite.look = Vector2(signf(neighbor_x-player_x)*player_facing,-0.3)
+		_neighbor_sprite.set_frame("react",4)
+		_player_sprite.play_anim("idle")
 	elif t < 1.05:
 		# Grabbed: Abdo shakes Bassem, who dangles and kicks.
 		neighbor_x = grab_x
 		_neighbor_sprite.position = Vector2(neighbor_x,FLOOR_Y)
-		_neighbor_sprite.pose_catch(0.4+(t-0.35)/0.7*0.6)
+		_neighbor_sprite.set_frame("react",4)
 		_player_sprite.position = Vector2(player_x+sin(elapsed*30.0)*5.0,FLOOR_Y-34.0+sin(elapsed*24.0)*4.0)
-		_player_sprite.pose_caught(t)
+		_player_sprite.set_frame("react",2)
 		if int(t*14.0) != int((t-delta)*14.0):
 			_float_icon("star",Vector2(player_x+randf_range(-30,30),FLOOR_Y-170),0.3,44.0)
 	elif t < 1.55:
@@ -773,8 +758,8 @@ func _update_catch(delta: float) -> void:
 		player_x = lerpf(_toss_from,_toss_to,k)
 		_player_sprite.position = Vector2(player_x,FLOOR_Y-sin(k*PI)*150.0)
 		_player_sprite.rotation = k*TAU*signf(_toss_to-_toss_from)
-		_player_sprite.pose_caught(t)
-		_neighbor_sprite.pose_idle(elapsed,true)
+		_player_sprite.set_frame("react",2)
+		_neighbor_sprite.play_anim("angry")
 	else:
 		_catch_timer = -1.0
 		player_x = _toss_to
@@ -798,13 +783,15 @@ func _update_player(delta: float) -> void:
 		if player_hidden:
 			_toggle_hide("")
 		_pending_action.clear()
-		player_x = clampf(player_x + dir * PLAYER_SPEED * delta, 55.0, VIEW_W - 55.0)
+		_player_sprite.move_and_collide(Vector2(dir*PLAYER_SPEED*delta,0))
+		player_x = clampf(_player_sprite.position.x,55.0,VIEW_W-55.0)
 		player_target_x = player_x
 		player_facing = 1 if dir > 0 else -1
 		player_walk_anim += delta * 12.0
 	elif absf(player_target_x - player_x) > 8.0:
 		var step_dir := signf(player_target_x - player_x)
-		player_x = move_toward(player_x,player_target_x,PLAYER_SPEED*delta)
+		_player_sprite.move_and_collide(Vector2(step_dir*minf(PLAYER_SPEED*delta,absf(player_target_x-player_x)),0))
+		player_x = _player_sprite.position.x
 		player_facing = 1 if step_dir > 0 else -1
 		player_walk_anim += delta * 12.0
 	else:
@@ -823,21 +810,19 @@ func _update_player(delta: float) -> void:
 	var crouch := 0.82 if player_hidden else (0.93 if tiptoe else 1.0)
 	_player_sprite.position = Vector2(player_x, FLOOR_Y - absf(sin(player_walk_anim*(1.6 if tiptoe else 1.0))) * (5.0 if tiptoe else 9.0) - _jump_offset)
 	_player_sprite.rotation = 0.05*player_facing if walking else 0.0
-	_player_sprite.scale.y = _player_sprite._base_scale*crouch*(1.0+squash)
+	_player_sprite.scale.y = crouch*(1.0+squash)
 	if player_hidden:
-		_player_sprite.pose_hide(elapsed)
+		_player_sprite.set_frame("react",0)
 	elif walking:
-		_player_sprite.pose_walk(player_walk_anim,tiptoe)
+		_player_sprite.play_anim("tiptoe" if tiptoe else "walk")
 	else:
-		_player_sprite.pose_idle(elapsed,false)
-		if absf(neighbor_x-player_x) < 420.0:
-			_player_sprite.look = Vector2(signf(neighbor_x-player_x)*player_facing,0.0)
+		_player_sprite.play_anim("idle")
 	if walking:
 		_dust_timer -= delta
 		if _dust_timer <= 0.0:
 			_dust_timer = 0.16
 			_puff(Vector2(player_x-player_facing*16,FLOOR_Y-4),0.55)
-	_player_sprite.set_facing(player_facing)
+	_player_sprite.face(player_facing)
 	if player_hidden:
 		_player_sprite.modulate = Color(1, 1, 1, 0.22)
 	elif invuln_timer > 0.0:
@@ -854,8 +839,8 @@ func _update_neighbor(delta: float) -> void:
 			_float_icon("anger",Vector2(neighbor_x+randf_range(-26,26),FLOOR_Y-196),0.34,74.0)
 		var impact := clampf(neighbor_stun_timer-1.6,0,1)
 		_neighbor_sprite.rotation = sin(impact*PI)*(-0.55 if reaction == "floor_soap" else 0.12)
-		_neighbor_sprite.pose_react(reaction,impact)
-		_neighbor_sprite.scale.y = _neighbor_sprite._base_scale*(1.0-(0.2 if reaction == "chair" else 0.07)*sin(impact*PI))
+		_neighbor_sprite.set_frame("react",{"floor_soap":0,"sofa":1,"chair":2,"kettle":3,"breaker":5}.get(reaction,5))
+		_neighbor_sprite.scale.y = 1.0-(0.2 if reaction == "chair" else 0.07)*sin(impact*PI)
 		_neighbor_sprite.modulate = Color(1.0, 0.45, 0.45) if int(neighbor_stun_timer * 10) % 2 == 0 else Color.WHITE
 		_neighbor_sprite.position = Vector2(neighbor_x + sin(neighbor_stun_timer * 35.0) * 6.0, FLOOR_Y - (65 if reaction == "sofa" else 12)*sin(impact*PI))
 		return
@@ -868,21 +853,22 @@ func _update_neighbor(delta: float) -> void:
 			_float_icon("steam",Vector2(neighbor_x+randf_range(-20,20),FLOOR_Y-198),0.3,58.0)
 	var n_squash := sin(neighbor_walk_anim*2.0)*0.035 if neighbor_walk_anim > 0.0 else sin(elapsed*2.2)*0.01
 	_neighbor_sprite.rotation = sin(elapsed*26.0)*0.012*heat if neighbor_walk_anim == 0.0 else 0.0
-	_neighbor_sprite.scale.y = _neighbor_sprite._base_scale*(1.0+n_squash)
+	_neighbor_sprite.scale.y = 1.0+n_squash
 	if neighbor_walk_anim > 0.0:
-		_neighbor_sprite.pose_walk(neighbor_walk_anim,false)
+		_neighbor_sprite.play_anim("walk")
 	else:
-		_neighbor_sprite.pose_idle(elapsed,rage >= 60)
+		_neighbor_sprite.play_anim("angry" if rage >= 60 else "idle")
 	var step: Dictionary = neighbor_routine[neighbor_routine_idx]
 	var target_x: float = step.x
 
 	if absf(target_x - neighbor_x) > 8.0:
 		var move_dir := signf(target_x - neighbor_x)
-		neighbor_x = move_toward(neighbor_x,target_x,NEIGHBOR_SPEED*delta*(1.32 if GameState.fast else 1.0))
+		_neighbor_sprite.move_and_collide(Vector2(move_dir*minf(NEIGHBOR_SPEED*delta*(1.32 if GameState.fast else 1.0),absf(target_x-neighbor_x)),0))
+		neighbor_x = _neighbor_sprite.position.x
 		neighbor_facing = 1 if move_dir > 0 else -1
 		neighbor_walk_anim += delta * 7.5
 		_neighbor_sprite.position = Vector2(neighbor_x, FLOOR_Y - absf(sin(neighbor_walk_anim)) * 5.0)
-		_neighbor_sprite.set_facing(-neighbor_facing)
+		_neighbor_sprite.face(neighbor_facing)
 		# Check soap slip in hallway while walking
 		_check_armed_trap("floor_soap")
 	else:
@@ -892,7 +878,7 @@ func _update_neighbor(delta: float) -> void:
 		if rage >= 60 and sin(elapsed*7.0) > 0.96:
 			_puff(Vector2(neighbor_x+randf_range(-24,24),FLOOR_Y-3),0.7)
 		if rage < 60:
-			_neighbor_sprite.set_facing(-1.0 if sin(elapsed*0.55) > 0.35 else 1.0)
+			_neighbor_sprite.face(1.0 if sin(elapsed*0.55) > 0.35 else -1.0)
 		if neighbor_wait_timer <= 0.0:
 			neighbor_wait_timer = step.wait
 			if step.target != "" and _check_armed_trap(step.target):

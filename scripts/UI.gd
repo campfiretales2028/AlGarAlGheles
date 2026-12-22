@@ -1,11 +1,11 @@
 extends RefCounted
 
-const INK := Color("#071e29")
-const PANEL := Color("#103947")
-const GOLD := Color("#ffc33a")
-const PAPER := Color("#fff2cc")
-const MINT := Color("#64efc7")
-const RED := Color("#ff6453")
+const INK := Color(0.03,0.09,0.14,0.92)
+const PANEL := Color(0.05,0.20,0.27,0.82)
+const GOLD := Color("#ffb84d")
+const PAPER := Color("#fff6e3")
+const MINT := Color("#4fe3c1")
+const RED := Color("#ff6b5e")
 static var font: SystemFont
 
 static func face() -> SystemFont:
@@ -21,7 +21,7 @@ static func style(fill: Color, rim: Color, radius := 14, edge := 2, depth := 4) 
 	s.border_color = rim
 	s.set_border_width_all(edge)
 	s.set_corner_radius_all(radius)
-	s.shadow_color = Color(0.01,0.04,0.08,0.66)
+	s.shadow_color = Color(0.0,0.05,0.10,0.38)
 	s.shadow_size = 2 if depth else 0
 	s.shadow_offset = Vector2(0,depth)
 	return s

@@ -1,6 +1,261 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/Level1Controller.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/Level1Controller.gd" id="99_ctrl"]
 
-[node name="Level1" type="Node2D"]
-script = ExtResource("1")
+[ext_resource type="PackedScene" path="res://scenes/characters/Bassem.tscn" id="1_0xqs2"]
+[ext_resource type="Script" path="res://scripts/CharacterBody.gd" id="2_ipmer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/Abdo.tscn" id="3_av1gt"]
+[ext_resource type="PackedScene" path="res://scenes/Prop.tscn" id="4_r7dij"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/salt.png" id="5_2ouud"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/soap.png" id="6_i2gr7"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/horn.png" id="7_t46sy"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/glue.png" id="8_thv4y"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/wrench.png" id="9_u4kti"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/kettle.png" id="10_0ybwg"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/floor_soap.png" id="11_xgw5r"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/breaker.png" id="12_ntbnh"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/sofa.png" id="13_gumju"]
+[ext_resource type="Texture2D" path="res://assets/art/tools/chair.png" id="14_vbuca"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_um3md"]
+size = Vector2(2560, 40)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hyiun"]
+radius = 34.0
+
+[sub_resource type="Animation" id="Animation_bmk6d"]
+length = 1.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:position:y")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.8, 1.6),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, -6.0, 0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_324rw"]
+_data = {
+&"bob": SubResource("Animation_bmk6d")
+}
+
+[node name="Level1" type="Node2D" unique_id=1283171763]
+script = ExtResource("99_ctrl")
+
+[node name="Floor" type="StaticBody2D" parent="." unique_id=1778828954]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor" unique_id=615325688]
+position = Vector2(640, 578)
+shape = SubResource("RectangleShape2D_um3md")
+
+[node name="Bassem" type="CharacterBody2D" parent="." unique_id=257031473 instance=ExtResource("1_0xqs2")]
+z_index = 7
+position = Vector2(150, 556)
+collision_layer = 2
+script = ExtResource("2_ipmer")
+
+[node name="Abdo" type="CharacterBody2D" parent="." unique_id=1941024660 instance=ExtResource("3_av1gt")]
+z_index = 7
+position = Vector2(740, 556)
+collision_layer = 2
+script = ExtResource("2_ipmer")
+move_speed = 125.0
+faces_left = true
+
+[node name="Props" type="Node2D" parent="." unique_id=732464520]
+z_index = 5
+
+[node name="pickup_salt" type="Area2D" parent="Props" unique_id=1018962457 instance=ExtResource("4_r7dij")]
+position = Vector2(108, 286)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "pickup"
+metadata/id = "salt"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_salt" unique_id=1325577800]
+texture_filter = 4
+scale = Vector2(0.15104167, 0.15104167)
+texture = ExtResource("5_2ouud")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_salt" unique_id=2000041070]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_salt" unique_id=1422075427]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
+
+[node name="pickup_soap" type="Area2D" parent="Props" unique_id=1175815654 instance=ExtResource("4_r7dij")]
+position = Vector2(236, 388)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "pickup"
+metadata/id = "soap"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_soap" unique_id=462963476]
+texture_filter = 4
+scale = Vector2(0.15104167, 0.15104167)
+texture = ExtResource("6_i2gr7")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_soap" unique_id=2011382703]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_soap" unique_id=2091303672]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
+
+[node name="pickup_horn" type="Area2D" parent="Props" unique_id=536507564 instance=ExtResource("4_r7dij")]
+position = Vector2(397, 424)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "pickup"
+metadata/id = "horn"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_horn" unique_id=1833234]
+texture_filter = 4
+scale = Vector2(0.15104167, 0.15104167)
+texture = ExtResource("7_t46sy")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_horn" unique_id=1726730640]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_horn" unique_id=1729824786]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
+
+[node name="pickup_glue" type="Area2D" parent="Props" unique_id=971882526 instance=ExtResource("4_r7dij")]
+position = Vector2(784, 448)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "pickup"
+metadata/id = "glue"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_glue" unique_id=1982736584]
+texture_filter = 4
+scale = Vector2(0.15104167, 0.15104167)
+texture = ExtResource("8_thv4y")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_glue" unique_id=1664257505]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_glue" unique_id=842806929]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
+
+[node name="pickup_wrench" type="Area2D" parent="Props" unique_id=967471093 instance=ExtResource("4_r7dij")]
+position = Vector2(1222, 390)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "pickup"
+metadata/id = "wrench"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/pickup_wrench" unique_id=373617551]
+texture_filter = 4
+scale = Vector2(0.15104167, 0.15104167)
+texture = ExtResource("9_u4kti")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/pickup_wrench" unique_id=1374931431]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/pickup_wrench" unique_id=440786398]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
+
+[node name="target_kettle" type="Area2D" parent="Props" unique_id=2042682149 instance=ExtResource("4_r7dij")]
+position = Vector2(72, 380)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "target"
+metadata/id = "kettle"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/target_kettle" unique_id=1905684071]
+texture_filter = 4
+scale = Vector2(0.171875, 0.171875)
+texture = ExtResource("10_0ybwg")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_kettle" unique_id=648678074]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_kettle" unique_id=177571997]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
+
+[node name="target_floor_soap" type="Area2D" parent="Props" unique_id=1318128101 instance=ExtResource("4_r7dij")]
+position = Vector2(485, 518)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "target"
+metadata/id = "floor_soap"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/target_floor_soap" unique_id=1982200131]
+texture_filter = 4
+scale = Vector2(0.171875, 0.171875)
+texture = ExtResource("11_xgw5r")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_floor_soap" unique_id=1639767269]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_floor_soap" unique_id=1328394729]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
+
+[node name="target_breaker" type="Area2D" parent="Props" unique_id=14274811 instance=ExtResource("4_r7dij")]
+position = Vector2(378, 308)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "target"
+metadata/id = "breaker"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/target_breaker" unique_id=2010416934]
+texture_filter = 4
+scale = Vector2(0.171875, 0.171875)
+texture = ExtResource("12_ntbnh")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_breaker" unique_id=952469926]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_breaker" unique_id=1608450115]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
+
+[node name="target_sofa" type="Area2D" parent="Props" unique_id=909342921 instance=ExtResource("4_r7dij")]
+position = Vector2(655, 418)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "target"
+metadata/id = "sofa"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/target_sofa" unique_id=1353191649]
+texture_filter = 4
+scale = Vector2(0.171875, 0.171875)
+texture = ExtResource("13_gumju")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_sofa" unique_id=48560610]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_sofa" unique_id=1336645479]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
+
+[node name="target_chair" type="Area2D" parent="Props" unique_id=321947556 instance=ExtResource("4_r7dij")]
+position = Vector2(1129, 452)
+collision_layer = 4
+collision_mask = 0
+metadata/kind = "target"
+metadata/id = "chair"
+
+[node name="Sprite2D" type="Sprite2D" parent="Props/target_chair" unique_id=1722217541]
+texture_filter = 4
+scale = Vector2(0.171875, 0.171875)
+texture = ExtResource("14_vbuca")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/target_chair" unique_id=24849172]
+shape = SubResource("CircleShape2D_hyiun")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Props/target_chair" unique_id=412579838]
+libraries/ = SubResource("AnimationLibrary_324rw")
+autoplay = &"bob"
