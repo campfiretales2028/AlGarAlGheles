@@ -119,6 +119,11 @@ var bonus := 0
 var speed_button: Button
 var accelerated := false
 var clock_running := false
+var _dust_timer := 0.0
+var _anger_timer := 0.0
+var _jump_offset := 0.0
+var _prev_hearts := MAX_HEARTS
+var _flash: ColorRect
 
 func _ready() -> void:
 	if GameState.fast: time_left = 90
@@ -146,6 +151,12 @@ func _build_world() -> void:
 	_power_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_power_overlay.visible = false
 	_world_layer.add_child(_power_overlay)
+	_flash = ColorRect.new()
+	_flash.color = Color(1,0.16,0.1,0)
+	_flash.size = Vector2(VIEW_W,VIEW_H)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.z_index = 30
+	_world_layer.add_child(_flash)
 	for room in ROOMS:
 		var plate := UI.panel(_world_layer,Rect2(room.center-62,80,124,36),UI.PANEL,UI.GOLD,12)
 		UI.label(plate,Rect2(0,0,124,36),GameState.get_room_name(room.id),17)
@@ -355,6 +366,8 @@ func _update_route() -> void:
 	route.add_theme_color_override("font_color",UI.RED if spotted_grace > 0 else UI.PAPER)
 	_timer_label.text = "%02d:%02d" % [floori(ceili(time_left)/60.0),ceili(time_left)%60]
 	_timer_label.add_theme_color_override("font_color",UI.RED if time_left <= 15 else UI.GOLD)
+	_timer_label.pivot_offset = _timer_label.size/2
+	_timer_label.scale = Vector2.ONE*(1.0+0.13*absf(sin(elapsed*7.0)) if time_left <= 15 and clock_running else 1.0)
 	warning.visible = spotted_grace > 0
 	warning.position.x = neighbor_x-50
 	warning.value = spotted_grace/GRACE*100
@@ -435,9 +448,18 @@ func _update_player(delta: float) -> void:
 		if not _pending_action.is_empty():
 			_execute_pending_action()
 
-	_player_sprite.position = Vector2(player_x, FLOOR_Y - absf(sin(player_walk_anim)) * 8.0)
-	_player_sprite.rotation = sin(player_walk_anim)*0.07
-	_player_sprite.scale.y = (166 + sin(elapsed*4)*1.5)/_player_sprite.texture.get_height()
+	var walking := player_walk_anim > 0.0
+	var squash := sin(player_walk_anim*2.0)*0.045 if walking else sin(elapsed*2.6)*0.012
+	var crouch := 0.82 if player_hidden else 1.0
+	_player_sprite.position = Vector2(player_x, FLOOR_Y - absf(sin(player_walk_anim)) * 9.0 - _jump_offset)
+	_player_sprite.rotation = sin(player_walk_anim)*0.08 + (0.05*player_facing if walking else sin(elapsed*1.8)*0.015)
+	_player_sprite.scale.y = 166.0*crouch*(1.0+squash)/_player_sprite.texture.get_height()
+	_player_sprite.scale.x = 166.0*(1.0-squash*0.8)/_player_sprite.texture.get_height()
+	if walking:
+		_dust_timer -= delta
+		if _dust_timer <= 0.0:
+			_dust_timer = 0.16
+			_puff(Vector2(player_x-player_facing*16,FLOOR_Y-4),0.55)
 	_player_sprite.flip_h = player_facing < 0
 	if player_hidden:
 		_player_sprite.modulate = Color(1, 1, 1, 0.22)
@@ -449,16 +471,27 @@ func _update_player(delta: float) -> void:
 func _update_neighbor(delta: float) -> void:
 	if neighbor_stun_timer > 0.0:
 		neighbor_stun_timer -= delta
+		_anger_timer -= delta
+		if _anger_timer <= 0.0:
+			_anger_timer = 0.22
+			_float_icon("anger",Vector2(neighbor_x+randf_range(-26,26),FLOOR_Y-196),0.34,74.0)
 		var impact := clampf(neighbor_stun_timer-1.6,0,1)
 		_neighbor_sprite.rotation = sin(impact*PI)*(-1.15 if reaction == "floor_soap" else 0.24)
 		_neighbor_sprite.scale.y = (194 - (40 if reaction == "chair" else 13)*sin(impact*PI))/_neighbor_sprite.texture.get_height()
 		_neighbor_sprite.modulate = Color(1.0, 0.45, 0.45) if int(neighbor_stun_timer * 10) % 2 == 0 else Color.WHITE
 		_neighbor_sprite.position = Vector2(neighbor_x + sin(neighbor_stun_timer * 35.0) * 6.0, FLOOR_Y - (65 if reaction == "sofa" else 12)*sin(impact*PI))
 		return
-	_neighbor_sprite.modulate = Color.WHITE
-
-	_neighbor_sprite.rotation = sin(neighbor_walk_anim)*0.05
-	_neighbor_sprite.scale.y = (194+sin(elapsed*3)*2)/_neighbor_sprite.texture.get_height()
+	var heat := clampf(rage/100.0,0.0,1.0)
+	_neighbor_sprite.modulate = Color(1.0,1.0-heat*0.38,1.0-heat*0.42)
+	if rage >= 60:
+		_anger_timer -= delta
+		if _anger_timer <= 0.0:
+			_anger_timer = 0.55
+			_float_icon("steam",Vector2(neighbor_x+randf_range(-20,20),FLOOR_Y-198),0.3,58.0)
+	var n_squash := sin(neighbor_walk_anim*2.0)*0.035 if neighbor_walk_anim > 0.0 else sin(elapsed*2.2)*0.01
+	_neighbor_sprite.rotation = sin(neighbor_walk_anim)*0.055 + (sin(elapsed*26.0)*0.012*heat if neighbor_walk_anim == 0.0 else 0.0)
+	_neighbor_sprite.scale.y = 194.0*(1.0+n_squash)/_neighbor_sprite.texture.get_height()
+	_neighbor_sprite.scale.x = 194.0*(1.0-n_squash*0.8)/_neighbor_sprite.texture.get_height()
 	var step: Dictionary = neighbor_routine[neighbor_routine_idx]
 	var target_x: float = step.x
 
@@ -500,6 +533,9 @@ func _check_armed_trap(target_id: String) -> bool:
 				reaction = target_id
 				if accelerated: _speed()
 				_burst(neighbor_x,target_id)
+				var jump := create_tween()
+				jump.tween_property(self,"_jump_offset",46.0,0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				jump.tween_property(self,"_jump_offset",0.0,0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 				streak += 1
 				combo_time = 12
 				bonus += (streak-1)*100
@@ -543,6 +579,9 @@ func _update_detection(delta: float) -> void:
 			hearts -= 1
 			_pending_action.clear()
 			AudioManager.play_sfx("caught")
+			_float_icon("exclaim",Vector2(neighbor_x,FLOOR_Y-215),0.62,34.0)
+			_flash.color.a = 0.34
+			_flash.create_tween().tween_property(_flash,"color:a",0.0,0.55)
 			_hint_label.text = "خسرت قلب! استخبّى عند علامة العين أو عدّي من ورا عبده."
 			invuln_timer = 2.5
 			_say_abdo("abdo_caught", 2.8)
@@ -585,6 +624,9 @@ func _execute_pending_action() -> void:
 				if badge != null:
 					badge.visible = false
 				AudioManager.play_sfx("sfx_pickup")
+				_particles(Vector2(data.x,data.y),"spark",16,UI.GOLD,150.0,120.0)
+				_ring(Vector2(data.x,data.y),UI.GOLD,52.0)
+				_fly_to_bag(data)
 				_hint_label.text = GameState.get_item_info(data.id).hint
 				_say_bassem("bassem_pickup", 2.0)
 				_refresh_inventory_ui()
@@ -594,6 +636,8 @@ func _execute_pending_action() -> void:
 			if inventory.has(data.needs):
 				AudioManager.play_sfx("arm")
 				_pop(data.x,"جاهز!",UI.MINT)
+				_particles(Vector2(data.x,data.y),"spark",18,UI.MINT,160.0,140.0)
+				_ring(Vector2(data.x,data.y),UI.MINT,58.0)
 				data.armed = true
 				inventory.erase(data.needs)
 				selected_item = inventory.back() if inventory else ""
@@ -619,6 +663,8 @@ func _toggle_hide(spot_id: String) -> void:
 		speed_button.visible = true
 		player_hidden = true
 		AudioManager.play_sfx("hide")
+		_particles(Vector2(player_x,FLOOR_Y-70),"poof",14,Color(1,1,1,0.85),120.0,60.0)
+		_ring(Vector2(player_x,FLOOR_Y-70),UI.MINT,64.0)
 		_hint_label.text = "إنت في أمان! دوس مسافة أو اتحرك عشان تخرج."
 		hidden_spot_id = spot_id
 		_say_bassem("bassem_hide", 1.8)
@@ -679,13 +725,127 @@ func _update_badge_highlights() -> void:
 		_world_badges["pickup_"+p.id].position.y = p.y-23+sin(elapsed*3+p.x)*3
 
 func _refresh_hud() -> void:
-	_rage_bar.value = rage
+	if _rage_bar.value != rage:
+		_rage_bar.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(_rage_bar,"value",float(rage),0.55)
+		_rage_label.pivot_offset = _rage_label.size/2
+		_rage_label.scale = Vector2.ONE*1.22
+		_rage_label.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(_rage_label,"scale",Vector2.ONE,0.4)
+	else:
+		_rage_bar.value = rage
 	_rage_label.text = "غيظ عبده   \u200e%d%%" % rage
 	_pranks_label.text = "المقالب   %d من 5" % pranks_triggered
 	for i in hearts_ui.size():
 		hearts_ui[i].modulate = Color.WHITE if i < hearts else Color(0.3,0.3,0.3,0.5)
+		if hearts < _prev_hearts and i == hearts:
+			var heart := hearts_ui[i]
+			heart.pivot_offset = heart.size/2
+			heart.scale = Vector2.ONE*1.7
+			heart.rotation = 0.5
+			var tw := heart.create_tween().set_parallel()
+			tw.tween_property(heart,"scale",Vector2.ONE,0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(heart,"rotation",0.0,0.45)
+	_prev_hearts = hearts
+
+func _fly_to_bag(data: Dictionary) -> void:
+	var sprite := Sprite2D.new()
+	sprite.texture = Icons.get_icon(data.id)
+	sprite.position = Vector2(data.x,data.y)
+	sprite.scale = Vector2.ONE*0.55
+	sprite.z_index = 40
+	add_child(sprite)
+	var slot := clampi(inventory.size()-1,0,4)
+	var target := Vector2(866-slot*178+83,624)
+	var tw := sprite.create_tween()
+	tw.tween_property(sprite,"position",Vector2((data.x+target.x)/2.0,minf(data.y,target.y)-130.0),0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sprite,"position",target,0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(sprite,"scale",Vector2.ONE*0.3,0.34)
+	tw.tween_callback(func():
+		sprite.queue_free()
+		var btn := _inv_buttons[slot]
+		btn.pivot_offset = btn.size/2
+		btn.scale = Vector2.ONE*1.18
+		btn.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(btn,"scale",Vector2.ONE,0.28)
+	)
+
+func _particles(pos: Vector2, icon_id: String, amount: int, tint: Color, speed := 190.0, gravity := 420.0) -> void:
+	var p := CPUParticles2D.new()
+	p.position = pos
+	p.z_index = 25
+	p.amount = amount
+	p.lifetime = 0.75
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.direction = Vector2(0,-1)
+	p.spread = 72.0
+	p.gravity = Vector2(0,gravity)
+	p.initial_velocity_min = speed*0.55
+	p.initial_velocity_max = speed
+	p.angular_velocity_min = -260.0
+	p.angular_velocity_max = 260.0
+	p.scale_amount_min = 0.14
+	p.scale_amount_max = 0.3
+	p.texture = Icons.get_icon(icon_id)
+	p.color = tint
+	_world_layer.add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+func _ring(pos: Vector2, color: Color, radius := 74.0) -> void:
+	var line := Line2D.new()
+	var points := PackedVector2Array()
+	for i in 41:
+		points.append(Vector2.from_angle(i*TAU/40.0)*radius)
+	line.points = points
+	line.width = 5.0
+	line.default_color = color
+	line.position = pos
+	line.z_index = 24
+	line.scale = Vector2.ONE*0.25
+	_world_layer.add_child(line)
+	var tw := line.create_tween().set_parallel()
+	tw.tween_property(line,"scale",Vector2.ONE,0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(line,"modulate:a",0.0,0.42)
+	tw.chain().tween_callback(line.queue_free)
+
+func _puff(pos: Vector2, strength := 1.0) -> void:
+	var sprite := Sprite2D.new()
+	sprite.texture = Icons.get_icon("poof")
+	sprite.position = pos
+	sprite.scale = Vector2.ONE*0.22*strength
+	sprite.modulate = Color(1,1,1,0.5)
+	sprite.z_index = 3
+	_world_layer.add_child(sprite)
+	var tw := sprite.create_tween().set_parallel()
+	tw.tween_property(sprite,"position:y",pos.y-16.0,0.5)
+	tw.tween_property(sprite,"scale",Vector2.ONE*0.5*strength,0.5)
+	tw.tween_property(sprite,"modulate:a",0.0,0.5)
+	tw.chain().tween_callback(sprite.queue_free)
+
+func _float_icon(icon_id: String, pos: Vector2, icon_scale: float, rise: float) -> void:
+	var sprite := Sprite2D.new()
+	sprite.texture = Icons.get_icon(icon_id)
+	sprite.position = pos
+	sprite.scale = Vector2.ONE*icon_scale
+	sprite.z_index = 26
+	_world_layer.add_child(sprite)
+	var tw := sprite.create_tween().set_parallel()
+	tw.tween_property(sprite,"position:y",pos.y-rise,0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sprite,"rotation",randf_range(-0.35,0.35),0.85)
+	tw.tween_property(sprite,"modulate:a",0.0,0.4).set_delay(0.45)
+	tw.chain().tween_callback(sprite.queue_free)
 
 func _burst(x: float, id: String) -> void:
+	var themed := {
+		"floor_soap": ["bubble",Color("#bff3ff")],
+		"breaker": ["spark",Color("#ffe89a")],
+		"kettle": ["steam",Color("#dff8ff")],
+		"chair": ["spark",Color("#ffb59d")],
+		"sofa": ["spark",Color("#ffd0a3")]
+	}
+	var theme: Array = themed.get(id,["star",UI.GOLD])
+	_particles(Vector2(x,413),theme[0],26,theme[1],240.0,300.0 if id != "kettle" else -60.0)
+	_particles(Vector2(x,413),"star",14,UI.GOLD,200.0)
+	_ring(Vector2(x,413),theme[1],86.0)
 	var prop := {"floor_soap":"floor_soap","breaker":"breaker","kettle":"salt","chair":"glue","sofa":"horn"}
 	for i in 11:
 		var sprite := Sprite2D.new()
@@ -711,15 +871,21 @@ func _pop(x: float, value: String, color: Color) -> void:
 	tween.tween_property(l,"modulate:a",0,0.35)
 	tween.tween_callback(l.queue_free)
 
+func _pop_bubble(panel: PanelContainer) -> void:
+	panel.visible = true
+	panel.pivot_offset = Vector2(105,26)
+	panel.scale = Vector2.ONE*0.55
+	panel.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(panel,"scale",Vector2.ONE,0.26)
+
 func _say_bassem(voice_key: String, duration: float) -> void:
 	_bubble_bassem_label.text = GameState.get_voice_text(voice_key)
-	_bubble_bassem.visible = true
+	_pop_bubble(_bubble_bassem)
 	_bubble_bassem_timer = duration
 	AudioManager.play_voice(voice_key, true)
 
 func _say_abdo(voice_key: String, duration: float) -> void:
 	_bubble_abdo_label.text = GameState.get_voice_text(voice_key)
-	_bubble_abdo.visible = true
+	_pop_bubble(_bubble_abdo)
 	_bubble_abdo_timer = duration
 	AudioManager.play_voice(voice_key, true)
 
@@ -771,9 +937,21 @@ func _finish_level(won: bool) -> void:
 	var box := UI.overlay(_ui_layer,422)
 	var title := "ملك المقالب!" if won else ("الوقت خلص!" if time_left <= 0 else "عبده قفشك!")
 	UI.label(box,Rect2(0,20,580,65),title,36,UI.GOLD if won else UI.RED)
+	if won:
+		for x in [180.0,420.0,640.0,860.0,1100.0]:
+			_particles(Vector2(x,-10),"star",22,UI.GOLD,90.0,300.0)
+			_particles(Vector2(x+60,-10),"spark",16,UI.MINT,80.0,280.0)
 	for i in 3:
-		var star := _icon(box,"star",Rect2(181+i*76,96,66,66))
-		if i >= stars: star.modulate = Color(0.3,0.4,0.5)
+		var star := _icon(box,"star" if i < stars else "star",Rect2(181+i*76,96,66,66))
+		if i >= stars:
+			star.modulate = Color(0.3,0.4,0.5)
+		else:
+			star.pivot_offset = star.size/2
+			star.scale = Vector2.ZERO
+			star.rotation = -0.9
+			var tw := star.create_tween().set_parallel()
+			tw.tween_property(star,"scale",Vector2.ONE,0.5).set_delay(0.25+i*0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(star,"rotation",0.0,0.5).set_delay(0.25+i*0.28)
 	UI.label(box,Rect2(0,175,580,42),"المقالب   %d من 5      •      مكافأة التتابع   %d" % [pranks_triggered,bonus],19)
 	UI.label(box,Rect2(0,226,580,42),"النتيجة   %d" % score,26,UI.MINT)
 	UI.label(box,Rect2(0,273,580,40),"أعلى نتيجة   %d" % GameState.best,18)

@@ -68,6 +68,17 @@ static func button(parent: Node, rect: Rect2, value: String, action: Callable, p
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	paint(b,GOLD if primary else PANEL,PAPER if primary else Color("#478290"),INK if primary else PAPER)
+	b.pivot_offset = rect.size/2
+	b.mouse_entered.connect(func():
+		if not b.disabled:
+			b.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(b,"scale",Vector2.ONE*1.05,0.14))
+	b.mouse_exited.connect(func():
+		b.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(b,"scale",Vector2.ONE,0.12))
+	b.button_down.connect(func():
+		if not b.disabled:
+			b.create_tween().tween_property(b,"scale",Vector2(1.02,0.92),0.07))
+	b.button_up.connect(func():
+		b.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(b,"scale",Vector2.ONE,0.16))
 	b.pressed.connect(func():
 		AudioManager.play_sfx("click")
 		action.call()

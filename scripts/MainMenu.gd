@@ -12,12 +12,26 @@ func _ready() -> void:
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	bg.pivot_offset = Vector2(640,360)
+	var zoom := bg.create_tween().set_loops()
+	zoom.tween_property(bg,"scale",Vector2.ONE*1.045,7.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	zoom.tween_property(bg,"scale",Vector2.ONE,7.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	UI.label(self, Rect2(812, 344, 424, 52), "الحلقة الأولى  •  ليلة الماتش", 22, UI.PAPER)
-	UI.button(self, Rect2(854, 412, 330, 72), "ابدأ اللعب", _play, true, 28)
-	UI.button(self, Rect2(854, 498, 330, 56), "إزاي تلعب؟", _help, false, 20)
-	UI.button(self, Rect2(1026, 568, 158, 52), "تحدّي سريع", _fast, false, 16)
-	UI.sound_button(self, Rect2(854, 568, 158, 52))
+	var buttons := [
+		UI.button(self, Rect2(854, 412, 330, 72), "ابدأ اللعب", _play, true, 28),
+		UI.button(self, Rect2(854, 498, 330, 56), "إزاي تلعب؟", _help, false, 20),
+		UI.button(self, Rect2(1026, 568, 158, 52), "تحدّي سريع", _fast, false, 16),
+		UI.sound_button(self, Rect2(854, 568, 158, 52))
+	]
+	for i in buttons.size():
+		var b: Button = buttons[i]
+		b.pivot_offset = b.size/2
+		b.scale = Vector2.ONE*0.7
+		b.modulate.a = 0.0
+		var tw := b.create_tween().set_parallel()
+		tw.tween_property(b,"scale",Vector2.ONE,0.42).set_delay(0.12+i*0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b,"modulate:a",1.0,0.3).set_delay(0.12+i*0.1)
 
 	if GameState.best > 0:
 		UI.label(self, Rect2(812, 636, 424, 40), "أعلى نتيجة: %d" % GameState.best, 19, UI.GOLD)
