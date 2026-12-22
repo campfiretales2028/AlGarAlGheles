@@ -10,6 +10,7 @@ const SFX_DB := {
 	"door_open": -10.0, "door_close": -9.0,
 	"alarm": -10.0, "pigeons": -8.0,
 	"bed_springs": -8.0, "plants_rustle": -7.0,
+	"upstairs": -9.0, "downstairs": -9.0,
 }
 
 var music := AudioStreamPlayer.new()
@@ -97,6 +98,9 @@ func play_sfx(sfx_id: String, duration: float = 0.0) -> bool:
 	# Reset both properties on reuse, including for untimed cues.
 	player.volume_db = SFX_DB.get(sfx_id,0.0)
 	player.pitch_scale = clampf(stream.get_length()/duration,0.75,2.0) if duration > 0 else 1.0
+	# Vary repeated foley slightly so no two doors sound identical.
+	if sfx_id in ["door_open","door_close","upstairs","downstairs"]:
+		player.pitch_scale *= randf_range(0.96,1.04)
 	player.play()
 	return true
 
