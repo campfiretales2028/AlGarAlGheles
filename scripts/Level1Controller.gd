@@ -191,9 +191,9 @@ func _radial_texture(inner: Color, outer: Color) -> GradientTexture2D:
 func _build_lighting() -> void:
 	# Warm evening apartment: dim the cutaway, then pool lamplight per room,
 	# TV glow flickering in the living room, cool moonlight on the balcony.
-	var modulate := CanvasModulate.new()
-	modulate.color = Color(0.86,0.8,0.78)
-	add_child(modulate)
+	var canvas_mod := CanvasModulate.new()
+	canvas_mod.color = Color(0.86,0.8,0.78)
+	add_child(canvas_mod)
 	var lamp_tex := _radial_texture(Color(1,1,1,1),Color(1,1,1,0))
 	var lamps := [
 		[135.0,190.0,Color(1.0,0.82,0.55),1.15,0.5],
@@ -616,10 +616,10 @@ func _update_route() -> void:
 
 func _update_thought() -> void:
 	if not _thought: return
-	var show := clock_running and neighbor_stun_timer <= 0 and not game_over and win_delay_timer <= 0
-	_thought.visible = show
-	for dot in _thought_dots: dot.visible = show
-	if not show: return
+	var bubble_show := clock_running and neighbor_stun_timer <= 0 and not game_over and win_delay_timer <= 0
+	_thought.visible = bubble_show
+	for dot in _thought_dots: dot.visible = bubble_show
+	if not bubble_show: return
 	var idx := (neighbor_routine_idx + (1 if neighbor_wait_timer > 0 else 0)) % neighbor_routine.size()
 	var target: String = neighbor_routine[idx].target
 	_thought_icon.texture = Icons.get_icon(target if target != "" else "clock")
@@ -1096,11 +1096,11 @@ func _refresh_inventory_ui() -> void:
 func _update_badge_highlights() -> void:
 	for t in prank_targets:
 		if t.done: continue
-		var ready := inventory.has(t.needs)
+		var is_ready := inventory.has(t.needs)
 		var glow: Sprite2D = _prop_glows["target_"+t.id]
 		var prop: Sprite2D = _world_props["target_"+t.id]
-		glow.modulate = Color(UI.MINT,0.7) if t.armed else (Color(UI.GOLD,0.65) if ready else Color("#aedcff",0.3))
-		var pulse := 1.0+0.09*sin(elapsed*7) if ready and selected_item == t.needs else 1.0
+		glow.modulate = Color(UI.MINT,0.7) if t.armed else (Color(UI.GOLD,0.65) if is_ready else Color("#aedcff",0.3))
+		var pulse := 1.0+0.09*sin(elapsed*7) if is_ready and selected_item == t.needs else 1.0
 		prop.scale = prop.get_meta("base_scale")*pulse
 		prop.modulate = Color(0.75,1.15,0.9) if t.armed else Color.WHITE
 	for h in hiding_spots:
