@@ -59,6 +59,7 @@ func _anim(anim_name: String, length: float, frame_count: int, bob: float, squas
 	a.loop_mode = Animation.LOOP_LINEAR
 	var t_anim := a.add_track(Animation.TYPE_VALUE)
 	a.track_set_path(t_anim, "AnimatedSprite2D:animation")
+	a.value_track_set_update_mode(t_anim, Animation.UPDATE_DISCRETE)
 	a.track_insert_key(t_anim, 0.0, anim_name)
 	var t_frame := a.add_track(Animation.TYPE_VALUE)
 	a.track_set_path(t_frame, "AnimatedSprite2D:frame")
