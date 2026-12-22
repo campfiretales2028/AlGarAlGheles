@@ -18,7 +18,7 @@ func tick(frames: int):
 
 func click(id: String):
 	var b: Button = lvl._world_badges[id]
-	var pos := b.get_global_rect().get_center()
+	var pos := root.get_canvas_transform() * b.get_global_rect().get_center()
 	var motion := InputEventMouseMotion.new()
 	motion.position = pos
 	root.push_input(motion,true)
@@ -90,6 +90,7 @@ func run():
 		lvl._queue_interaction("pickup",lvl.pickups[0])
 		lvl._update_detection(1.1)
 		check(lvl._pending_action.is_empty(),"Remote pickup after capture")
+		tick(140) # catch, shake and toss sequence
 	check(lvl.game_over and lvl.hearts == 0,"Lives loss failed")
 	print("PLAYTHROUGH_OK=",not failed)
 	await create_timer(1).timeout

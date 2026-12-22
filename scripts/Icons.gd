@@ -29,7 +29,13 @@ const PATHS := {
 }
 static var cache := {}
 
+const REAL_TOOLS := ["salt","soap","horn","glue","wrench","kettle","floor_soap","breaker","sofa","chair"]
+
 static func get_icon(id: String) -> Texture2D:
+	if not cache.has(id) and id in REAL_TOOLS:
+		var path := "res://assets/art/tools/" + id + ".png"
+		if ResourceLoader.exists(path):
+			cache[id] = load(path)
 	if not cache.has(id):
 		var image := Image.new()
 		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g stroke="#132335" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">'+str(PATHS.get(id, PATHS["star"]))+'</g></svg>'
