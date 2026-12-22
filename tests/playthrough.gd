@@ -17,6 +17,9 @@ func tick(frames: int):
 		lvl._process(1.0/60)
 
 func click(id: String):
+	lvl._camera.position = Vector2(640,360)
+	lvl._camera.zoom = Vector2.ONE
+	tick(1)
 	var b: Button = lvl._world_badges[id]
 	var pos := root.get_canvas_transform() * b.get_global_rect().get_center()
 	var motion := InputEventMouseMotion.new()

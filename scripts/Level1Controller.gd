@@ -259,8 +259,17 @@ func _build_thought_bubble() -> void:
 		_world_layer.add_child(dot)
 		_thought_dots.append(dot)
 	for room in ROOMS:
-		var plate := UI.panel(_world_layer,Rect2(room.center-62,80,124,36),UI.PANEL,UI.GOLD,12)
-		UI.label(plate,Rect2(0,0,124,36),GameState.get_room_name(room.id),17)
+		var plate := Panel.new()
+		_world_layer.add_child(plate)
+		plate.position = Vector2(room.center-52,84)
+		plate.size = Vector2(104,30)
+		var pst := StyleBoxFlat.new()
+		pst.bg_color = Color(0.03,0.13,0.19,0.72)
+		pst.border_color = Color(1.0,0.77,0.23,0.5)
+		pst.set_border_width_all(1)
+		pst.set_corner_radius_all(15)
+		plate.add_theme_stylebox_override("panel",pst)
+		UI.label(plate,Rect2(0,0,104,30),GameState.get_room_name(room.id),15,Color(1,0.95,0.85,0.95))
 	shadow_n = _shadow(49)
 	shadow_p = _shadow(40)
 	_neighbor_sprite = _character(preload("res://assets/art/abdo.png"),neighbor_x,194,ABDO_RIG)
@@ -426,21 +435,46 @@ func _icon(parent: Node, id: String, rect: Rect2) -> TextureRect:
 	icon.size = rect.size
 	return icon
 
+func _glass(parent: Node, rect: Rect2, radius := 20) -> Panel:
+	var panel := Panel.new()
+	parent.add_child(panel)
+	panel.position = rect.position
+	panel.size = rect.size
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03,0.13,0.19,0.88)
+	st.border_color = Color(1.0,0.77,0.23,0.45)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(radius)
+	st.shadow_color = Color(0,0,0,0.45)
+	st.shadow_size = 8
+	st.shadow_offset = Vector2(0,4)
+	panel.add_theme_stylebox_override("panel",st)
+	return panel
+
 func _build_ui() -> void:
 	_ui_layer = CanvasLayer.new()
 	add_child(_ui_layer)
-	# Slim top bar: pause, Abdo's route, hint, level title.
-	var top := UI.panel(_ui_layer,Rect2(-4,-5,1288,79),UI.PANEL,UI.GOLD,0)
-	UI.button(top,Rect2(23,17,94,44),"توقيف",_pause,false,17)
-	route = UI.label(top,Rect2(290,4,700,34),"",18,UI.GOLD)
-	_hint_label = UI.label(top,Rect2(240,38,800,34),"ابدأ بالملح فوق البوتاجاز، وبعدها دوس على البرّاد. الوقت هيبدأ مع أول حركة.",16)
-	UI.label(top,Rect2(1065,13,207,52),"تحدّي سريع" if GameState.fast else "ليلة الماتش",24,UI.GOLD)
-	# Bottom HUD in the classic neighbour layout: thought bubble + anger
-	# thermometer on the left, inventory tray in the middle, clock and
-	# counters on the right.
-	var bottom := UI.panel(_ui_layer,Rect2(-4,574,1288,152),Color("#0d2f3d"),UI.GOLD,0)
-	var bubble := UI.panel(bottom,Rect2(16,12,108,76),Color(1,1,1,0.95),UI.INK,30)
-	_hud_thought_icon = _icon(bubble,"sofa",Rect2(26,8,56,56))
+	# Floating glass pills over the scene instead of solid bars.
+	UI.button(_ui_layer,Rect2(18,16,92,42),"توقيف",_pause,false,16)
+	var route_pill := _glass(_ui_layer,Rect2(330,14,620,64),20)
+	route = UI.label(route_pill,Rect2(10,2,600,30),"",18,UI.GOLD)
+	_hint_label = UI.label(route_pill,Rect2(10,32,600,28),"ابدأ بالملح فوق البوتاجاز، وبعدها دوس على البرّاد. الوقت هيبدأ مع أول حركة.",15,Color(1,0.95,0.85,0.92))
+	var title_pill := _glass(_ui_layer,Rect2(1052,14,210,50),20)
+	UI.label(title_pill,Rect2(0,0,210,50),"تحدّي سريع" if GameState.fast else "ليلة الماتش",23,UI.GOLD)
+	# Bottom dock: thought bubble + thermometer, inventory tray, counters.
+	var dock := _glass(_ui_layer,Rect2(16,588,1248,118),24)
+	var bubble := Panel.new()
+	dock.add_child(bubble)
+	bubble.position = Vector2(18,14)
+	bubble.size = Vector2(92,62)
+	var bst := StyleBoxFlat.new()
+	bst.bg_color = Color(1,1,1,0.96)
+	bst.set_corner_radius_all(28)
+	bst.shadow_color = Color(0,0,0,0.35)
+	bst.shadow_size = 5
+	bst.shadow_offset = Vector2(0,3)
+	bubble.add_theme_stylebox_override("panel",bst)
+	_hud_thought_icon = _icon(bubble,"sofa",Rect2(20,5,52,52))
 	_hud_thought_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var face := TextureRect.new()
 	var abdo_tex: Texture2D = preload("res://assets/art/abdo.png")
@@ -450,41 +484,56 @@ func _build_ui() -> void:
 	face.texture = atlas
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.position = Vector2(24,86)
-	face.size = Vector2(84,60)
-	bottom.add_child(face)
-	# Anger thermometer.
-	var thermo := UI.panel(bottom,Rect2(136,14,24,104),UI.INK,UI.PAPER,12)
+	face.position = Vector2(26,72)
+	face.size = Vector2(76,44)
+	dock.add_child(face)
+	var thermo := Panel.new()
+	dock.add_child(thermo)
+	thermo.position = Vector2(124,12)
+	thermo.size = Vector2(18,80)
+	var tst := StyleBoxFlat.new()
+	tst.bg_color = Color(0.02,0.08,0.12,0.9)
+	tst.border_color = Color(1,1,1,0.55)
+	tst.set_border_width_all(1)
+	tst.set_corner_radius_all(9)
+	thermo.add_theme_stylebox_override("panel",tst)
 	_thermo_fill = ColorRect.new()
 	_thermo_fill.color = UI.RED
-	_thermo_fill.position = Vector2(4,100)
-	_thermo_fill.size = Vector2(16,0)
+	_thermo_fill.position = Vector2(3,77)
+	_thermo_fill.size = Vector2(12,0)
 	thermo.add_child(_thermo_fill)
-	var bulb := UI.panel(bottom,Rect2(130,112,36,36),UI.RED,UI.PAPER,18)
-	_rage_label = UI.label(bottom,Rect2(124,117,48,26),"",14,Color.WHITE)
-	# Inventory tray: items lie in slots, first item rightmost.
-	UI.panel(bottom,Rect2(186,14,700,124),Color("#123f52"),Color("#478290"),22)
-	UI.label(bottom,Rect2(186,10,700,26),"شنطة باسم",16,UI.GOLD)
+	var bulb := Panel.new()
+	dock.add_child(bulb)
+	bulb.position = Vector2(118,88)
+	bulb.size = Vector2(30,30)
+	var ust := StyleBoxFlat.new()
+	ust.bg_color = UI.RED
+	ust.border_color = Color(1,1,1,0.7)
+	ust.set_border_width_all(1)
+	ust.set_corner_radius_all(15)
+	bulb.add_theme_stylebox_override("panel",ust)
+	_rage_label = UI.label(dock,Rect2(112,92,42,24),"",13,Color.WHITE)
+	# Inventory tray.
+	UI.label(dock,Rect2(176,6,660,24),"شنطة باسم",15,Color(1,0.77,0.23,0.9))
 	for i in 5:
-		var slot := UI.button(bottom,Rect2(745-i*132,40,124,90),"",_select_inventory_slot.bind(i),false,15)
+		var slot := UI.button(dock,Rect2(712-i*128,32,118,76),"",_select_inventory_slot.bind(i),false,15)
 		slot.expand_icon = false
 		slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		slot.add_theme_constant_override("icon_max_width",62)
-		var slot_label := UI.label(slot,Rect2(0,62,124,26),"",15)
+		slot.add_theme_constant_override("icon_max_width",52)
+		var slot_label := UI.label(slot,Rect2(0,50,118,24),"",14)
 		slot_label.name = "SlotLabel"
 		slot_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_inv_buttons.append(slot)
-	# Right cluster: clock, hearts, pranks, hide / speed.
-	var cluster := UI.panel(bottom,Rect2(902,14,362,124),Color("#123f52"),Color("#478290"),22)
-	_icon(cluster,"clock",Rect2(292,10,46,46))
-	_timer_label = UI.label(cluster,Rect2(150,8,140,50),"",32,UI.GOLD)
+	# Right cluster.
+	_icon(dock,"clock",Rect2(1186,16,40,40))
+	_timer_label = UI.label(dock,Rect2(1052,12,132,48),"",34,UI.GOLD)
 	_timer_label.text_direction = Control.TEXT_DIRECTION_LTR
 	for i in MAX_HEARTS:
-		hearts_ui.append(_icon(cluster,"heart",Rect2(320-i*34,64,30,30)))
-	_pranks_label = UI.label(cluster,Rect2(130,60,104,40),"",17,UI.MINT)
-	_rage_bar = _bar(cluster,Rect2(18,104,326,12),UI.RED)
-	UI.button(cluster,Rect2(18,14,118,44),"استخبّى",_try_quick_hide,false,17)
-	speed_button = UI.button(cluster,Rect2(18,62,118,40),"سرّع ×٤",_speed,true,16)
+		hearts_ui.append(_icon(dock,"heart",Rect2(1196-i*34,62,30,30)))
+	_pranks_label = UI.label(dock,Rect2(1036,60,96,36),"",16,UI.MINT)
+	_rage_bar = _bar(dock,Rect2(1052,100,174,9),UI.RED)
+	UI.button(dock,Rect2(862,16,118,42),"استخبّى",_try_quick_hide,false,17)
+	speed_button = UI.button(dock,Rect2(862,64,118,40),"سرّع ×٤",_speed,true,16)
 	speed_button.visible = false
 	_refresh_inventory_ui()
 
@@ -657,27 +706,39 @@ func _step(delta: float) -> void:
 
 func _update_camera(delta: float) -> void:
 	if not _camera: return
-	var focus := Vector2(640,360)
-	var zoom := 1.0
+	# Neighbours-style follow camera: the view tracks Bassem room to room
+	# with lookahead and a deadzone, swings to Abdo for prank reactions,
+	# and pushes in for the catch. Slight base zoom gives it room to pan.
+	var focus := Vector2(player_x+player_facing*80.0,415)
+	var zoom := 1.14
+	var speed := 2.6
 	if _catch_timer >= 0.0:
-		focus = Vector2((player_x+neighbor_x)/2.0,430)
-		zoom = 1.18
+		focus = Vector2((player_x+neighbor_x)/2.0,435)
+		zoom = 1.24
+		speed = 4.5
 	elif neighbor_stun_timer > 0.0:
 		focus = Vector2(neighbor_x,430)
-		zoom = 1.12
-	elif player_hidden:
-		focus = Vector2(player_x,440)
-		zoom = 1.06
+		zoom = 1.22
+		speed = 4.0
 	elif spotted_grace > 0.0:
 		focus = Vector2((player_x+neighbor_x)/2.0,430)
-		zoom = 1.1
-	else:
-		# Gentle drift between the two characters, apartment stays framed.
-		focus = Vector2(clampf(640+(player_x+neighbor_x-1280)*0.08,565,715),360)
+		zoom = 1.18
+		speed = 4.0
+	elif player_hidden:
+		focus = Vector2(player_x,435)
+		zoom = 1.18
+		speed = 2.2
+	elif not clock_running:
+		focus = Vector2(640,400)
+		zoom = 1.05
+		speed = 1.6
 	var half := Vector2(640,360)/zoom
 	focus.x = clampf(focus.x,half.x,1280-half.x)
 	focus.y = clampf(focus.y,half.y,720-half.y)
-	var k := 1.0-exp(-delta*3.2)
+	# Deadzone: small movements don't drag the camera.
+	if absf(focus.x-_camera.position.x) < 46.0 and _catch_timer < 0.0 and neighbor_stun_timer <= 0.0:
+		focus.x = _camera.position.x
+	var k := 1.0-exp(-delta*speed)
 	_camera.position = _camera.position.lerp(focus,k)
 	_camera.zoom = _camera.zoom.lerp(Vector2.ONE*zoom,k)
 
@@ -1072,9 +1133,9 @@ func _refresh_hud() -> void:
 		_rage_bar.value = rage
 	_rage_label.text = "\u200e%d%%" % rage
 	if _thermo_fill:
-		var fill_h := rage/100.0*96.0
+		var fill_h := rage/100.0*74.0
 		_thermo_fill.size.y = fill_h
-		_thermo_fill.position.y = 100.0-fill_h
+		_thermo_fill.position.y = 77.0-fill_h
 	_pranks_label.text = "المقالب   %d من 5" % pranks_triggered
 	for i in hearts_ui.size():
 		hearts_ui[i].modulate = Color.WHITE if i < hearts else Color(0.3,0.3,0.3,0.5)
@@ -1096,7 +1157,7 @@ func _fly_to_bag(data: Dictionary) -> void:
 	sprite.z_index = 40
 	add_child(sprite)
 	var slot := clampi(inventory.size()-1,0,4)
-	var target := Vector2(807-slot*132,638)
+	var target := Vector2(787-slot*128,658)
 	var tw := sprite.create_tween()
 	tw.tween_property(sprite,"position",Vector2((data.x+target.x)/2.0,minf(data.y,target.y)-130.0),0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(sprite,"position",target,0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
