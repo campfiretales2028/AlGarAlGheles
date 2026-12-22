@@ -20,12 +20,16 @@ func _ready() -> void:
 	UI.label(self, Rect2(812, 344, 424, 52), "الحلقة الأولى  •  ليلة الماتش", 22, UI.PAPER)
 	var buttons := [
 		UI.button(self, Rect2(854, 398, 330, 64), "الحلقة الأولى • ليلة الماتش", _play, true, 28),
-		UI.button(self, Rect2(854, 528, 330, 44), "إزاي تلعب؟", _help, false, 20),
+		
 		UI.button(self, Rect2(1026, 568, 158, 52), "تحدّي سريع", _fast, false, 16),
 		UI.sound_button(self, Rect2(854, 568, 158, 52)),
 		UI.button(self, Rect2(854, 632, 158, 44), "الإعدادات", _settings, false, 16),
 		UI.button(self, Rect2(1026, 632, 158, 44), "صنّاع اللعبة", _credits, false, 16),
-		UI.button(self, Rect2(854, 470, 330, 50), "الحلقة التانية • يوم الغسيل", _episode2, false, 20)
+		UI.button(self, Rect2(854, 470, 330, 50), "الحلقة التانية • يوم الغسيل", _episode2, false, 20),
+		UI.button(self, Rect2(854, 528, 105, 44), "٣ عزومة", _episode.bind(3), false, 15),
+		UI.button(self, Rect2(967, 528, 105, 44), "٤ تنفيضة", _episode.bind(4), false, 15),
+		UI.button(self, Rect2(1079, 528, 105, 44), "٥ اتحاد", _episode.bind(5), false, 15),
+		UI.button(self, Rect2(854, 682, 158, 32), "إزاي تلعب؟", _help, false, 14)
 	]
 	for i in buttons.size():
 		var b: Button = buttons[i]
@@ -41,6 +45,11 @@ func _ready() -> void:
 
 func _play() -> void:
 	GameState.current_level = 1
+	GameState.fast = false
+	Transition.to_scene("res://scenes/Level1.tscn")
+
+func _episode(n: int) -> void:
+	GameState.current_level = n
 	GameState.fast = false
 	Transition.to_scene("res://scenes/Level1.tscn")
 

@@ -384,10 +384,8 @@ func _travel(delta: float) -> void:
 
 func _ready() -> void:
 	if GameState.fast: time_left = 90
-	if GameState.current_level == 2:
-		time_left = 180
-		neighbor_speed = 150.0
-		_setup_episode2()
+	if GameState.current_level >= 2:
+		_setup_episode(GameState.current_level)
 	_build_world()
 	_build_upstairs()
 	_build_upper_tasks()
@@ -396,8 +394,89 @@ func _ready() -> void:
 	_update_badge_highlights()
 	_update_route()
 	_sync_hearing()
-	_say_bassem("bassem_intro2" if GameState.current_level == 2 else "bassem_intro", 4.5)
+	_say_bassem("bassem_intro" if GameState.current_level == 1 else "bassem_intro%d" % GameState.current_level, 4.5)
 	_update_bubbles(0)
+
+var _npc: AnimatedSprite2D
+var _npc_x := 500.0
+var _npc_dir := 1.0
+var _npc_cooldown := 0.0
+var _npc_name := ""
+
+func _setup_episode(ep: int) -> void:
+	# Difficulty progression: faster Abdo, less time, extra watcher per episode.
+	time_left = [0,150,180,170,160,150][ep]
+	neighbor_speed = [0,125.0,150.0,158.0,166.0,175.0][ep]
+	if ep == 2:
+		_setup_episode2()
+		return
+	var sets := {
+		3: {"npc":"wife","name":"الحاجة سعاد","items":["chili","sugar","oil","soap","horn"],
+			"targets":[["pot","chili"],["tea","sugar"],["doorstep","oil"],["floor_soap","soap"],["sofa","horn"]]},
+		4: {"npc":"daughter","name":"ندى","items":["paint","clothespin","bleach","soap","glue"],
+			"targets":[["roof_chair","paint"],["clothesline","clothespin"],["whites","bleach"],["floor_soap","soap"],["chair","glue"]]},
+		5: {"npc":"bawab","name":"عم حسن","items":["keys","flashlight","oil","wrench","horn"],
+			"targets":[["garage","keys"],["basement","flashlight"],["doorstep","oil"],["breaker","wrench"],["sofa","horn"]]}
+	}
+	var cfg: Dictionary = sets[ep]
+	_npc_name = cfg.name
+	var spots := [[118.0,452.0],[262.0,458.0],[397.0,432.0],[784.0,466.0],[1216.0,516.0]]
+	pickups.clear()
+	for i in cfg.items.size():
+		pickups.append({"id":cfg.items[i],"room":"","x":spots[i][0],"y":spots[i][1],"collected":false})
+	var tspots := [[72.0,380.0],[378.0,308.0],[485.0,518.0],[655.0,418.0],[1129.0,452.0]]
+	var voices := ["abdo_prank_tea","abdo_prank_tv","abdo_prank_soap","abdo_prank_horn","abdo_prank_glue"]
+	prank_targets = [
+		{"id":"alarm","upper":true,"x":175.0,"y":350.0,"label":"ظبّط المنبّه","duration":1.5,"needs":"","voice":"abdo_alarm","armed":false,"done":false},
+		{"id":"pigeons","upper":true,"x":1020.0,"y":336.0,"label":"افتح العشّ","duration":2.1,"needs":"","voice":"abdo_pigeons","armed":false,"done":false}]
+	for i in cfg.targets.size():
+		prank_targets.append({"id":cfg.targets[i][0],"room":"","x":tspots[i][0],"y":tspots[i][1],"needs":cfg.targets[i][1],"voice":voices[i],"armed":false,"done":false})
+	var remap := {}
+	for i in cfg.targets.size():
+		remap[["kettle","breaker","floor_soap","sofa","chair"][i]] = cfg.targets[i][0]
+	for stop in neighbor_routine:
+		if remap.has(stop.target): stop.target = remap[stop.target]
+	_spawn_npc(cfg.npc)
+
+func _spawn_npc(kind: String) -> void:
+	_npc = AnimatedSprite2D.new()
+	var sheet: Texture2D = load("res://assets/art/%s_sheet.png" % kind)
+	var frames := SpriteFrames.new()
+	frames.add_animation("walk")
+	frames.set_animation_speed("walk", 8.0)
+	frames.set_animation_loop("walk", true)
+	var cell_w := sheet.get_width() / 6
+	for i in 6:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet
+		atlas.region = Rect2(i * cell_w, 0, cell_w, sheet.get_height())
+		frames.add_frame("walk", atlas)
+	_npc.sprite_frames = frames
+	_npc.scale = Vector2.ONE * 168.0 / sheet.get_height()
+	_npc.position = Vector2(_npc_x, FLOOR_Y - 84)
+	_npc.z_index = 6
+	_npc.play("walk")
+	# Added to world layer in _build_actors via deferred call.
+	call_deferred("_attach_npc")
+
+func _attach_npc() -> void:
+	if _npc and _world_layer and not _npc.get_parent():
+		_world_layer.add_child(_npc)
+
+func _update_npc(delta: float) -> void:
+	if not _npc or not _npc.get_parent(): return
+	_npc_cooldown = maxf(0.0, _npc_cooldown - delta)
+	_npc_x += _npc_dir * 78.0 * delta
+	if _npc_x > 1050.0: _npc_dir = -1.0
+	if _npc_x < 220.0: _npc_dir = 1.0
+	_npc.position = Vector2(_npc_x, FLOOR_Y - 84)
+	_npc.flip_h = _npc_dir < 0
+	if not upstairs and not player_hidden and absf(player_x - _npc_x) < 64.0 and _npc_cooldown <= 0.0:
+		_npc_cooldown = 7.0
+		_pop(_npc_x, _npc_name + ": عبده! تعالى شوف!", UI.RED)
+		AudioManager.play_sfx("meow")
+		if not abdo_upstairs and abdo_stairs < 0:
+			neighbor_wait_timer = 0.0
 
 func _setup_episode2() -> void:
 	# يوم الغسيل: laundry pranks with real objects and real consequences.
@@ -678,8 +757,10 @@ func _build_ui() -> void:
 	setup_bar = _bar(strip,Rect2(435,25,512,6),UI.GOLD)
 	setup_bar.hide()
 	route = UI.label(strip,Rect2(4,0,284,30),"",15,UI.GOLD)
-	_hint_label = UI.label(strip,Rect2(292,0,798,30),"يوم الغسيل! عبده أسرع وبسبوسة صاحية على طول — جهّز المقالب واستخبّى." if GameState.current_level == 2 else "٥ مقالب تحت و٢ فوق! ابدأ بالملح فوق البوتاجاز وبعدها دوس على البرّاد.",15,UI.PAPER)
-	floor_label = UI.label(strip,Rect2(1100,0,170,30),"الحلقة ٢ • يوم الغسيل" if GameState.current_level == 2 else "الدور الأول",16,UI.MINT)
+	var hints := {1:"٥ مقالب تحت و٢ فوق! ابدأ بالملح فوق البوتاجاز وبعدها دوس على البرّاد.",2:"يوم الغسيل! عبده أسرع وبسبوسة صاحية على طول — جهّز المقالب واستخبّى.",3:"عزومة المحشي! الحاجة سعاد بتلف في الشقة — لو شافتك هتنادي عبده!",4:"تنفيضة العيد! ندى بالموبايل على السطح — متخليهاش تصورك!",5:"اتحاد الملاك! عم حسن البواب في البدروم — أصعب حلقة!"}
+	_hint_label = UI.label(strip,Rect2(292,0,798,30),hints.get(GameState.current_level,hints[1]),15,UI.PAPER)
+	var ep_names := {1:"الدور الأول",2:"الحلقة ٢ • يوم الغسيل",3:"الحلقة ٣ • عزومة المحشي",4:"الحلقة ٤ • تنفيضة العيد",5:"الحلقة ٥ • اتحاد الملاك"}
+	floor_label = UI.label(strip,Rect2(1100,0,170,30),ep_names.get(GameState.current_level,"الدور الأول"),16,UI.MINT)
 	UI.button(dock,Rect2(15,39,82,43),"توقيف",_pause,false,15)
 	_timer_label = UI.label(dock,Rect2(102,34,103,52),"",25,UI.GOLD)
 	_timer_label.text_direction = Control.TEXT_DIRECTION_LTR
@@ -875,13 +956,14 @@ func _update_cat(delta: float) -> void:
 		_cat_cooldown = 6.0
 		AudioManager.play_sfx("meow")
 		_pop(_cat_x, "مياو!", UI.RED, true)
-		if (rage >= 40 or GameState.current_level == 2) and not abdo_upstairs and abdo_stairs < 0:
+		if (rage >= 40 or GameState.current_level >= 2) and not abdo_upstairs and abdo_stairs < 0:
 			neighbor_routine_idx = 5
 			neighbor_wait_timer = 0.0
 
 func _step_gameplay(delta: float) -> void:
 	elapsed += delta
 	_update_cat(delta)
+	_update_npc(delta)
 	_player_sprite.step_animation(delta)
 	_neighbor_sprite.step_animation(delta)
 	if not clock_running:
