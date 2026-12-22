@@ -6,7 +6,7 @@ const VIEW_W := 1280.0
 const VIEW_H := 720.0
 const FLOOR_Y := 556.0
 const PLAYER_SPEED := 310.0
-const NEIGHBOR_SPEED := 125.0
+var neighbor_speed := 125.0
 const RAGE_GOAL := 100
 const PASS_RAGE := 57 # 4 of 7 pranks: episode passed, chase 100% for gold
 const TIME_LIMIT := 150.0
@@ -63,11 +63,11 @@ var neighbor_routine: Array[Dictionary] = [
 
 # Interactive world definitions (aligned to comic apartment_bg.png props)
 var pickups: Array[Dictionary] = [
-	{"id": "salt", "room": "kitchen", "x": 108.0, "y": 286.0, "collected": false},
-	{"id": "soap", "room": "kitchen", "x": 236.0, "y": 388.0, "collected": false},
-	{"id": "horn", "room": "hallway", "x": 397.0, "y": 424.0, "collected": false},
-	{"id": "glue", "room": "living", "x": 784.0, "y": 448.0, "collected": false},
-	{"id": "wrench", "room": "balcony", "x": 1222.0, "y": 390.0, "collected": false}
+	{"id": "salt", "room": "kitchen", "x": 118.0, "y": 452.0, "collected": false},
+	{"id": "soap", "room": "kitchen", "x": 262.0, "y": 458.0, "collected": false},
+	{"id": "horn", "room": "hallway", "x": 397.0, "y": 432.0, "collected": false},
+	{"id": "glue", "room": "living", "x": 784.0, "y": 466.0, "collected": false},
+	{"id": "wrench", "room": "balcony", "x": 1216.0, "y": 516.0, "collected": false}
 ]
 
 var prank_targets: Array[Dictionary] = [
@@ -118,6 +118,7 @@ var _pending_reply := ""
 var _reply_delay := 0.0
 var _commenting := false
 var _world_badges: Dictionary = {}
+var _prop_shadows: Dictionary = {}
 var _world_props: Dictionary = {}
 var _prop_glows: Dictionary = {}
 var _hud_thought_icon: TextureRect
@@ -159,7 +160,7 @@ var door_time := -1.0
 const STAIR_TIME := 2.0
 var descending := false
 var bonus_button: Button
-var _cat: Sprite2D
+var _cat: AnimatedSprite2D
 var _cat_x := 640.0
 var _cat_dir := 1.0
 var _cat_cooldown := 0.0
@@ -308,10 +309,22 @@ func _build_upstairs() -> void:
 		door.position = Vector2(DOOR_X[i],526)
 		door.setup(i == 0,_go_to_door.bind(i))
 		doors.append(door)
-	_cat = Sprite2D.new()
-	_cat.texture = preload("res://assets/art/cat.png")
-	_cat.scale = Vector2.ONE * 84.0 / _cat.texture.get_height()
-	_cat.position = Vector2(_cat_x, FLOOR_Y - 42)
+	_cat = AnimatedSprite2D.new()
+	var sheet: Texture2D = preload("res://assets/art/cat_sheet.png")
+	var frames := SpriteFrames.new()
+	frames.add_animation("walk")
+	frames.set_animation_speed("walk", 7.0)
+	frames.set_animation_loop("walk", true)
+	var cell_w := sheet.get_width() / 6
+	for i in 6:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet
+		atlas.region = Rect2(i * cell_w, 0, cell_w, sheet.get_height())
+		frames.add_frame("walk", atlas)
+	_cat.sprite_frames = frames
+	_cat.scale = Vector2.ONE * 78.0 / sheet.get_height()
+	_cat.position = Vector2(_cat_x, FLOOR_Y - 39)
+	_cat.play("walk")
 	_cat.z_index = 6
 	landing.add_child(_cat)
 	bonus_button = UI.button(landing,Rect2(318,324,72,32),"+١٥ ث",func(): _queue_interaction("bonus",{"x":354.0}),true,14)
@@ -371,7 +384,9 @@ func _travel(delta: float) -> void:
 
 func _ready() -> void:
 	if GameState.fast: time_left = 90
-	if GameState.current_level == 2: time_left = 180
+	if GameState.current_level == 2:
+		time_left = 180
+		neighbor_speed = 150.0
 	_build_world()
 	_build_upstairs()
 	_build_upper_tasks()
@@ -509,7 +524,7 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 	glow.texture = _radial_texture(Color(1,1,1,0.85),Color(1,1,1,0))
 	glow.position = Vector2(data.x,data.y)
 	glow.scale = Vector2.ONE*0.34
-	glow.modulate = Color(fill,0.38)
+	glow.modulate = Color(fill,0.14 if kind == "pickup" else 0.0)
 	var glow_mat := CanvasItemMaterial.new()
 	glow_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -521,7 +536,11 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 	var scene_prop := get_node_or_null("Props/"+key)
 	if scene_prop:
 		scene_prop.reparent(_world_layer)
+		scene_prop.position = Vector2(data.x,data.y)
+		var anim: AnimationPlayer = scene_prop.get_node_or_null("AnimationPlayer")
+		if anim: anim.stop() # items rest on surfaces, they do not bob
 		prop = scene_prop.get_node("Sprite2D")
+		prop.position = Vector2.ZERO
 	else:
 		prop = Sprite2D.new()
 		prop.texture = Icons.get_icon("hide" if kind == "hide" else data.id)
@@ -530,6 +549,21 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 		prop.position = Vector2(data.x,data.y)
 		prop.z_index = 5
 		_world_layer.add_child(prop)
+	if not scene_prop:
+		prop.position = Vector2(data.x,data.y)
+	if kind == "target":
+		prop.visible = false # the real furniture is painted in the room
+	if kind == "pickup":
+		var contact := Polygon2D.new()
+		var pts := PackedVector2Array()
+		for i in 24:
+			pts.append(Vector2.from_angle(i*TAU/24)*Vector2(26,6))
+		contact.polygon = pts
+		contact.color = Color(0.05,0.03,0.02,0.4)
+		contact.position = Vector2(data.x,data.y+26)
+		contact.z_index = 4
+		_world_layer.add_child(contact)
+		_prop_shadows[key] = contact
 	var prop_mat := CanvasItemMaterial.new()
 	prop_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	prop.material = prop_mat
@@ -556,7 +590,7 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 	)
 	b.mouse_exited.connect(func():
 		prop.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(prop,"scale",prop.get_meta("base_scale"),0.14)
-		glow.modulate.a = 0.38
+		glow.modulate.a = 0.14 if kind == "pickup" else 0.35
 	)
 	_world_badges[key] = b
 
@@ -564,6 +598,7 @@ func _hide_prop(kind: String, id: String) -> void:
 	var key := kind+"_"+id
 	if _world_props.has(key): _world_props[key].visible = false
 	if _prop_glows.has(key): _prop_glows[key].visible = false
+	if _prop_shadows.has(key): _prop_shadows[key].visible = false
 
 func _create_speech_bubble(bg_col: Color, border_col: Color) -> Dictionary:
 	var panel := PanelContainer.new()
@@ -620,8 +655,8 @@ func _build_ui() -> void:
 	setup_bar = _bar(strip,Rect2(435,25,512,6),UI.GOLD)
 	setup_bar.hide()
 	route = UI.label(strip,Rect2(4,0,284,30),"",15,UI.GOLD)
-	_hint_label = UI.label(strip,Rect2(292,0,798,30),"٥ مقالب تحت و٢ فوق! ابدأ بالملح فوق البوتاجاز وبعدها دوس على البرّاد.",15,UI.PAPER)
-	floor_label = UI.label(strip,Rect2(1100,0,170,30),"الدور الأول",16,UI.MINT)
+	_hint_label = UI.label(strip,Rect2(292,0,798,30),"يوم الغسيل! عبده أسرع وبسبوسة صاحية على طول — جهّز المقالب واستخبّى." if GameState.current_level == 2 else "٥ مقالب تحت و٢ فوق! ابدأ بالملح فوق البوتاجاز وبعدها دوس على البرّاد.",15,UI.PAPER)
+	floor_label = UI.label(strip,Rect2(1100,0,170,30),"الحلقة ٢ • يوم الغسيل" if GameState.current_level == 2 else "الدور الأول",16,UI.MINT)
 	UI.button(dock,Rect2(15,39,82,43),"توقيف",_pause,false,15)
 	_timer_label = UI.label(dock,Rect2(102,34,103,52),"",25,UI.GOLD)
 	_timer_label.text_direction = Control.TEXT_DIRECTION_LTR
@@ -810,7 +845,7 @@ func _update_cat(delta: float) -> void:
 	_cat_x += _cat_dir * 42.0 * delta
 	if _cat_x > 800.0: _cat_dir = -1.0
 	if _cat_x < 480.0: _cat_dir = 1.0
-	_cat.position = Vector2(_cat_x, FLOOR_Y - 42 + sin(elapsed * 6.0) * 2.0)
+	_cat.position = Vector2(_cat_x, FLOOR_Y - 39)
 	_cat.flip_h = _cat_dir < 0
 	# Basbousa alerts Abdo if Bassem rushes past her upstairs.
 	if upstairs and not player_hidden and player_walk_anim > 0 and absf(player_x - _cat_x) < 70.0 and _cat_cooldown <= 0.0:
@@ -1016,7 +1051,7 @@ func _update_neighbor(delta: float) -> void:
 	if absf(target_x - neighbor_x) > 8.0:
 		_neighbor_sprite.play_anim("walk")
 		var move_dir := signf(target_x - neighbor_x)
-		_neighbor_sprite.move_and_collide(Vector2(move_dir*minf(NEIGHBOR_SPEED*delta*(1.32 if GameState.fast else 1.0),absf(target_x-neighbor_x)),0))
+		_neighbor_sprite.move_and_collide(Vector2(move_dir*minf(neighbor_speed*delta*(1.32 if GameState.fast else 1.0),absf(target_x-neighbor_x)),0))
 		neighbor_x = _neighbor_sprite.position.x
 		neighbor_facing = 1 if move_dir > 0 else -1
 		neighbor_walk_anim += delta * 7.5
@@ -1173,11 +1208,9 @@ func _execute_pending_action() -> void:
 				var badge: Button = _world_badges.get("pickup_" + data.id)
 				if badge != null:
 					badge.visible = false
-				_hide_prop("pickup",data.id)
+				_collect_animation(data)
 				AudioManager.play_sfx("sfx_pickup")
 				_particles(Vector2(data.x,data.y),"spark",16,UI.GOLD,150.0,120.0)
-				_ring(Vector2(data.x,data.y),UI.GOLD,52.0)
-				_fly_to_bag(data)
 				_hint_label.text = GameState.get_item_info(data.id).hint
 				_say_bassem("bassem_pickup", 2.0)
 				_refresh_inventory_ui()
@@ -1277,19 +1310,12 @@ func _update_badge_highlights() -> void:
 		var is_ready := inventory.has(t.needs)
 		var glow: Sprite2D = _prop_glows["target_"+t.id]
 		var prop: Sprite2D = _world_props["target_"+t.id]
-		glow.modulate = Color(UI.MINT,0.7) if t.armed else (Color(UI.GOLD,0.65) if is_ready else Color("#aedcff",0.3))
-		var pulse := 1.0+0.09*sin(elapsed*7) if is_ready and selected_item == t.needs else 1.0
-		prop.scale = prop.get_meta("base_scale")*pulse
-		prop.modulate = Color(0.75,1.15,0.9) if t.armed else Color.WHITE
+		glow.modulate = Color(UI.MINT,0.55) if t.armed else (Color(UI.GOLD,0.5+0.15*sin(elapsed*7)) if is_ready and selected_item == t.needs else Color(1,1,1,0))
 	for h in hiding_spots:
 		if h.get("upper",false): continue
 		var prop: Sprite2D = _world_props["hide_"+h.id]
 		prop.scale = prop.get_meta("base_scale")*(1.25 if h.id == hidden_spot_id else 1.0+0.05*sin(elapsed*3))
-	for p in pickups:
-		if p.collected: continue
-		var prop: Sprite2D = _world_props["pickup_"+p.id]
-		prop.position.y = prop.get_meta("base_y")+sin(elapsed*3+p.x)*3.5
-		_prop_glows["pickup_"+p.id].position.y = prop.position.y
+	# Pickups rest on real surfaces: no floating, no bobbing.
 
 func _refresh_hud() -> void:
 	if _rage_bar.value != rage:
@@ -1312,6 +1338,24 @@ func _refresh_hud() -> void:
 			tw.tween_property(heart,"scale",Vector2.ONE,0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_property(heart,"rotation",0.0,0.45)
 	_prev_hearts = hearts
+
+func _collect_animation(data: Dictionary) -> void:
+	# The real item lifts off its surface into Bassem's hand, then to the bag.
+	var key: String = "pickup_"+data.id
+	var prop: Sprite2D = _world_props.get(key)
+	if _prop_glows.has(key): _prop_glows[key].visible = false
+	if _prop_shadows.has(key): _prop_shadows[key].visible = false
+	if prop == null:
+		_fly_to_bag(data)
+		return
+	prop.z_index = 12
+	var hand := Vector2(player_x + (26.0 if _player_sprite.scale.x >= 0 else -26.0), FLOOR_Y - 96.0)
+	var tw := prop.create_tween().set_parallel()
+	tw.tween_property(prop,"position",hand,0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(prop,"scale",prop.get_meta("base_scale")*0.55,0.32)
+	tw.chain().tween_callback(func():
+		prop.visible = false
+		_fly_to_bag(data))
 
 func _fly_to_bag(data: Dictionary) -> void:
 	var sprite := Sprite2D.new()
