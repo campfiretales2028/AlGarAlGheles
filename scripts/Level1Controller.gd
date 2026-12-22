@@ -51,10 +51,10 @@ var neighbor_stun_timer: float = 0.0
 var neighbor_routine_idx: int = 0
 var neighbor_routine: Array[Dictionary] = [
 	{"room": "living", "x": 740.0, "wait": 4.2, "voice": "abdo_match_watch", "target": "sofa"},
-	{"room": "hallway", "x": 465.0, "wait": 1.6, "voice": "", "target": "floor_soap"},
+	{"room": "hallway", "x": 465.0, "wait": 1.6, "voice": "abdo_hallway", "target": "floor_soap"},
 	{"room": "kitchen", "x": 115.0, "wait": 3.8, "voice": "abdo_tea_make", "target": "kettle"},
 	{"room": "hallway", "x": 465.0, "wait": 1.6, "voice": "", "target": "breaker"},
-	{"room": "balcony", "x": 1125.0, "wait": 4.0, "voice": "", "target": "chair"},
+	{"room": "balcony", "x": 1125.0, "wait": 4.0, "voice": "abdo_balcony", "target": "chair"},
 	{"room": "hallway", "x": 465.0, "wait": 1.4, "voice": "", "target": "floor_soap"}
 ]
 
@@ -124,6 +124,12 @@ var _anger_timer := 0.0
 var _jump_offset := 0.0
 var _prev_hearts := MAX_HEARTS
 var _flash: ColorRect
+var _tv_light: PointLight2D
+var _thought: PanelContainer
+var _thought_icon: TextureRect
+var _thought_dots: Array[Panel] = []
+var _whistle_timer := 0.0
+var _grumble_timer := 14.0
 
 func _ready() -> void:
 	if GameState.fast: time_left = 90
@@ -157,6 +163,91 @@ func _build_world() -> void:
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flash.z_index = 30
 	_world_layer.add_child(_flash)
+	_build_lighting()
+	_build_thought_bubble()
+
+func _radial_texture(inner: Color, outer: Color) -> GradientTexture2D:
+	var gradient := Gradient.new()
+	gradient.set_color(0,inner)
+	gradient.set_color(1,outer)
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5,0.5)
+	tex.fill_to = Vector2(1.0,0.5)
+	tex.width = 256
+	tex.height = 256
+	return tex
+
+func _build_lighting() -> void:
+	# Warm evening apartment: dim the cutaway, then pool lamplight per room,
+	# TV glow flickering in the living room, cool moonlight on the balcony.
+	var modulate := CanvasModulate.new()
+	modulate.color = Color(0.86,0.8,0.78)
+	add_child(modulate)
+	var lamp_tex := _radial_texture(Color(1,1,1,1),Color(1,1,1,0))
+	var lamps := [
+		[135.0,190.0,Color(1.0,0.82,0.55),1.15,0.5],
+		[420.0,200.0,Color(1.0,0.88,0.66),1.3,0.42],
+		[802.0,185.0,Color(1.0,0.8,0.52),1.9,0.5],
+		[1157.0,170.0,Color(0.62,0.76,1.0),1.05,0.45]
+	]
+	for lamp in lamps:
+		var light := PointLight2D.new()
+		light.texture = lamp_tex
+		light.position = Vector2(lamp[0],lamp[1])
+		light.color = lamp[2]
+		light.texture_scale = lamp[3]
+		light.energy = lamp[4]
+		light.blend_mode = Light2D.BLEND_MODE_ADD
+		_world_layer.add_child(light)
+	_tv_light = PointLight2D.new()
+	_tv_light.texture = lamp_tex
+	_tv_light.position = Vector2(905,330)
+	_tv_light.color = Color(0.55,0.78,1.0)
+	_tv_light.texture_scale = 1.25
+	_tv_light.energy = 0.4
+	_tv_light.blend_mode = Light2D.BLEND_MODE_ADD
+	_world_layer.add_child(_tv_light)
+	var vignette := TextureRect.new()
+	vignette.texture = _radial_texture(Color(0,0,0,0),Color(0.02,0.01,0.05,0.42))
+	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.size = Vector2(VIEW_W,VIEW_H)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vignette.z_index = 28
+	_world_layer.add_child(vignette)
+
+func _build_thought_bubble() -> void:
+	# The classic neighbour thought bubble: what Abdo plans to do next.
+	_thought = PanelContainer.new()
+	_thought.z_index = 22
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(1,1,1,0.94)
+	st.border_color = UI.INK
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(26)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	_thought.add_theme_stylebox_override("panel",st)
+	_thought_icon = TextureRect.new()
+	_thought_icon.custom_minimum_size = Vector2(44,44)
+	_thought_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_thought_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_thought.add_child(_thought_icon)
+	_world_layer.add_child(_thought)
+	for i in 2:
+		var dot := Panel.new()
+		dot.z_index = 22
+		var ds := StyleBoxFlat.new()
+		ds.bg_color = Color(1,1,1,0.94)
+		ds.border_color = UI.INK
+		ds.set_border_width_all(2)
+		ds.set_corner_radius_all(12)
+		dot.add_theme_stylebox_override("panel",ds)
+		_world_layer.add_child(dot)
+		_thought_dots.append(dot)
 	for room in ROOMS:
 		var plate := UI.panel(_world_layer,Rect2(room.center-62,80,124,36),UI.PANEL,UI.GOLD,12)
 		UI.label(plate,Rect2(0,0,124,36),GameState.get_room_name(room.id),17)
@@ -374,6 +465,26 @@ func _update_route() -> void:
 	shadow_p.position = Vector2(player_x,FLOOR_Y)
 	shadow_n.position = Vector2(neighbor_x,FLOOR_Y)
 	shadow_p.visible = not player_hidden
+	_update_thought()
+	if _tv_light:
+		_tv_light.energy = 0.0 if power_cut_timer > 0 else 0.34+0.14*absf(sin(elapsed*9.0)+0.4*sin(elapsed*23.0))
+
+func _update_thought() -> void:
+	if not _thought: return
+	var show := clock_running and neighbor_stun_timer <= 0 and not game_over and win_delay_timer <= 0
+	_thought.visible = show
+	for dot in _thought_dots: dot.visible = show
+	if not show: return
+	var idx := (neighbor_routine_idx + (1 if neighbor_wait_timer > 0 else 0)) % neighbor_routine.size()
+	var target: String = neighbor_routine[idx].target
+	_thought_icon.texture = Icons.get_icon(target if target != "" else "clock")
+	var bob := sin(elapsed*3.2)*4.0
+	_thought.position = Vector2(clampf(neighbor_x+34,8,VIEW_W-92),FLOOR_Y-262+bob)
+	_thought.scale = Vector2.ONE*(1.0+0.05*sin(elapsed*3.2))
+	_thought_dots[0].position = Vector2(neighbor_x+26,FLOOR_Y-196+bob*0.6)
+	_thought_dots[0].size = Vector2(17,17)
+	_thought_dots[1].position = Vector2(neighbor_x+16,FLOOR_Y-178+bob*0.4)
+	_thought_dots[1].size = Vector2(11,11)
 
 func _process(delta: float) -> void:
 	if game_over or pause_box: return
@@ -418,6 +529,11 @@ func _step(delta: float) -> void:
 	_update_screen_shake(delta)
 	_update_player(delta)
 	_update_neighbor(delta)
+	_grumble_timer -= delta
+	if _grumble_timer <= 0.0:
+		_grumble_timer = randf_range(16.0,24.0)
+		if neighbor_stun_timer <= 0 and rage >= 40:
+			_say_abdo("abdo_grumble",2.8)
 	_update_detection(delta)
 	_update_route()
 	_update_bubbles(delta)
@@ -449,9 +565,15 @@ func _update_player(delta: float) -> void:
 			_execute_pending_action()
 
 	var walking := player_walk_anim > 0.0
-	var squash := sin(player_walk_anim*2.0)*0.045 if walking else sin(elapsed*2.6)*0.012
-	var crouch := 0.82 if player_hidden else 1.0
-	_player_sprite.position = Vector2(player_x, FLOOR_Y - absf(sin(player_walk_anim)) * 9.0 - _jump_offset)
+	var tiptoe := walking and not player_hidden and _get_room_id(player_x) == _get_room_id(neighbor_x) and absf(player_x-neighbor_x) < 300.0
+	if tiptoe:
+		_whistle_timer -= delta
+		if _whistle_timer <= 0.0:
+			_whistle_timer = 3.4
+			AudioManager.play_sfx("whistle")
+	var squash := sin(player_walk_anim*(3.2 if tiptoe else 2.0))*(0.06 if tiptoe else 0.045) if walking else sin(elapsed*2.6)*0.012
+	var crouch := 0.82 if player_hidden else (0.93 if tiptoe else 1.0)
+	_player_sprite.position = Vector2(player_x, FLOOR_Y - absf(sin(player_walk_anim*(1.6 if tiptoe else 1.0))) * (5.0 if tiptoe else 9.0) - _jump_offset)
 	_player_sprite.rotation = sin(player_walk_anim)*0.08 + (0.05*player_facing if walking else sin(elapsed*1.8)*0.015)
 	_player_sprite.scale.y = 166.0*crouch*(1.0+squash)/_player_sprite.texture.get_height()
 	_player_sprite.scale.x = 166.0*(1.0-squash*0.8)/_player_sprite.texture.get_height()
@@ -506,7 +628,12 @@ func _update_neighbor(delta: float) -> void:
 		_check_armed_trap("floor_soap")
 	else:
 		neighbor_walk_anim = 0.0
-		_neighbor_sprite.position = Vector2(neighbor_x, FLOOR_Y)
+		var stomp := absf(sin(elapsed*7.0))*7.0 if rage >= 60 else 0.0
+		_neighbor_sprite.position = Vector2(neighbor_x, FLOOR_Y-stomp)
+		if rage >= 60 and sin(elapsed*7.0) > 0.96:
+			_puff(Vector2(neighbor_x+randf_range(-24,24),FLOOR_Y-3),0.7)
+		if rage < 60:
+			_neighbor_sprite.flip_h = sin(elapsed*0.55) > 0.35
 		if neighbor_wait_timer <= 0.0:
 			neighbor_wait_timer = step.wait
 			if step.target != "" and _check_armed_trap(step.target):
@@ -533,6 +660,13 @@ func _check_armed_trap(target_id: String) -> bool:
 				reaction = target_id
 				if accelerated: _speed()
 				_burst(neighbor_x,target_id)
+				Engine.time_scale = 0.32
+				get_tree().create_timer(0.34,true,false,true).timeout.connect(func(): Engine.time_scale = 1.0)
+				AudioManager.play_sfx("boing" if target_id in ["sofa","chair","floor_soap"] else "drumroll")
+				get_tree().create_timer(1.15).timeout.connect(func():
+					if not game_over:
+						AudioManager.play_sfx("laugh")
+						_say_bassem("bassem_laugh",2.2))
 				var jump := create_tween()
 				jump.tween_property(self,"_jump_offset",46.0,0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				jump.tween_property(self,"_jump_offset",0.0,0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
