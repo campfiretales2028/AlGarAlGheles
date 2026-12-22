@@ -387,6 +387,7 @@ func _ready() -> void:
 	if GameState.current_level == 2:
 		time_left = 180
 		neighbor_speed = 150.0
+		_setup_episode2()
 	_build_world()
 	_build_upstairs()
 	_build_upper_tasks()
@@ -395,8 +396,30 @@ func _ready() -> void:
 	_update_badge_highlights()
 	_update_route()
 	_sync_hearing()
-	_say_bassem("bassem_intro", 4.5)
+	_say_bassem("bassem_intro2" if GameState.current_level == 2 else "bassem_intro", 4.5)
 	_update_bubbles(0)
+
+func _setup_episode2() -> void:
+	# يوم الغسيل: laundry pranks with real objects and real consequences.
+	pickups = [
+		{"id": "detergent", "room": "kitchen", "x": 118.0, "y": 452.0, "collected": false},
+		{"id": "soap", "room": "kitchen", "x": 262.0, "y": 458.0, "collected": false},
+		{"id": "clothespin", "room": "hallway", "x": 397.0, "y": 432.0, "collected": false},
+		{"id": "dye", "room": "living", "x": 784.0, "y": 466.0, "collected": false},
+		{"id": "bleach", "room": "balcony", "x": 1216.0, "y": 516.0, "collected": false}
+	]
+	prank_targets = [
+		{"id":"alarm","upper":true,"x":175.0,"y":350.0,"label":"ظبّط المنبّه","duration":1.5,"needs":"","voice":"abdo_alarm","armed":false,"done":false},
+		{"id":"pigeons","upper":true,"x":1020.0,"y":336.0,"label":"افتح العشّ","duration":2.1,"needs":"","voice":"abdo_pigeons","armed":false,"done":false},
+		{"id": "washer", "room": "kitchen", "x": 72.0, "y": 380.0, "needs": "detergent", "voice": "abdo_prank_tea", "armed": false, "done": false},
+		{"id": "floor_soap", "room": "hallway", "x": 485.0, "y": 518.0, "needs": "soap", "voice": "abdo_prank_soap", "armed": false, "done": false},
+		{"id": "iron", "room": "hallway", "x": 378.0, "y": 308.0, "needs": "bleach", "voice": "abdo_prank_tv", "armed": false, "done": false},
+		{"id": "whites", "room": "living", "x": 655.0, "y": 418.0, "needs": "dye", "voice": "abdo_prank_horn", "armed": false, "done": false},
+		{"id": "clothesline", "room": "balcony", "x": 1129.0, "y": 452.0, "needs": "clothespin", "voice": "abdo_prank_glue", "armed": false, "done": false}
+	]
+	var remap := {"sofa": "whites", "kettle": "washer", "breaker": "iron", "chair": "clothesline"}
+	for stop in neighbor_routine:
+		if remap.has(stop.target): stop.target = remap[stop.target]
 
 func _build_world() -> void:
 	_world_layer = Node2D.new()

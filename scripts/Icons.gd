@@ -32,7 +32,7 @@ const PATHS := {
 }
 static var cache := {}
 
-const REAL_TOOLS := ["salt","soap","horn","glue","wrench","kettle","floor_soap","breaker","sofa","chair"]
+const REAL_TOOLS := ["salt","soap","horn","glue","wrench","kettle","floor_soap","breaker","sofa","chair","detergent","dye","clothespin","bleach"]
 
 static func get_icon(id: String) -> Texture2D:
 	if not cache.has(id) and id in REAL_TOOLS:
