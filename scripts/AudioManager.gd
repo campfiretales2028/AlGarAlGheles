@@ -6,15 +6,28 @@ extends Node
 const VOICE_DIR := "res://assets/audio/voices/"
 const SFX_DIR := "res://assets/audio/sfx/"
 const SFX_POOL_SIZE := 6
+const SFX_DB := {
+	"door_open": -10.0, "door_close": -9.0,
+	"alarm": -10.0, "pigeons": -8.0,
+	"bed_springs": -8.0, "plants_rustle": -7.0,
+}
 
 var music := AudioStreamPlayer.new()
 var _voices: Dictionary[String, AudioStreamPlayer] = {}
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_idx: int = 0
 var _voice_cache: Dictionary = {}
-var _sfx_cache: Dictionary = {}
+var _sfx_cache: Dictionary = {
+	"door_open": preload("res://assets/audio/sfx/door_open.wav"),
+	"door_open_short": preload("res://assets/audio/sfx/door_open_short.wav"),
+	"door_close": preload("res://assets/audio/sfx/door_close.wav"),
+}
 
 func _ready() -> void:
+	# Leave headroom for coincident voices, music and effects.
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.5
+	AudioServer.add_bus_effect(0,limiter)
 	muted = GameState.settings.get_value("game","mute",false)
 	AudioServer.set_bus_mute(0,muted)
 	add_child(music)
@@ -66,11 +79,13 @@ func stop_voices() -> void:
 	for channel in _voices.values():
 		channel.stop()
 
-func play_sfx(sfx_id: String) -> bool:
-	var stream := _load_audio_stream(SFX_DIR, sfx_id, _sfx_cache)
-	if stream == null and sfx_id in ["door_open","door_close"]:
-		stream = _door_sound(sfx_id == "door_open")
-		_sfx_cache[sfx_id] = stream
+func play_sfx(sfx_id: String, duration: float = 0.0) -> bool:
+	# Keep the latch at a natural pitch even during a sprint.
+	var stream: AudioStream
+	if sfx_id == "door_open" and duration > 0 and duration < 0.18:
+		stream = _load_audio_stream(SFX_DIR,"door_open_short",_sfx_cache)
+	if stream == null:
+		stream = _load_audio_stream(SFX_DIR, sfx_id, _sfx_cache)
 	if stream == null and NOTES.has(sfx_id):
 		stream = _cue(sfx_id)
 		_sfx_cache[sfx_id] = stream
@@ -79,6 +94,9 @@ func play_sfx(sfx_id: String) -> bool:
 	var player: AudioStreamPlayer = _sfx_pool[_sfx_idx]
 	_sfx_idx = (_sfx_idx + 1) % _sfx_pool.size()
 	player.stream = stream
+	# Reset both properties on reuse, including for untimed cues.
+	player.volume_db = SFX_DB.get(sfx_id,0.0)
+	player.pitch_scale = clampf(stream.get_length()/duration,0.75,2.0) if duration > 0 else 1.0
 	player.play()
 	return true
 
@@ -107,7 +125,6 @@ func toggle_sound() -> void:
 # Short synthesized cues, with recorded effects taking precedence.
 const NOTES := {
 	"alarm":[1250,880,1250,880,1250,880], "pigeons":[480,710,630,950,840,1070],
-	"upstairs":[196,247,294,392], "downstairs":[392,294,247,196],
 	"click":[650], "sfx_pickup":[659,988,1318], "arm":[440,660,880,1175],
 	"sfx_slip":[880,784,660,554,440,330,220,110],
 	"sfx_power_off":[392,294,196,98], "sfx_horn":[349,349,277,277,277],
@@ -121,36 +138,6 @@ const NOTES := {
 	"stomp":[98,98,73],
 	"drumroll":[196,196,196,196,196,196,262,392]
 }
-
-func _door_sound(opening: bool) -> AudioStreamWAV:
-	var sound := AudioStreamWAV.new()
-	sound.mix_rate = 22050
-	sound.format = AudioStreamWAV.FORMAT_16_BITS
-	var bytes := PackedByteArray()
-	bytes.resize(int(sound.mix_rate*(0.32 if opening else 0.26))*2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 97
-	var phase := 0.0
-	for i in range(bytes.size() >> 1):
-		var t := float(i)/sound.mix_rate
-		var noise := rng.randf_range(-1,1)
-		# A spring click, followed by a short metal rattle.
-		var u := t - (0.0 if opening else 0.041)
-		var sample := 0.0
-		if u >= 0:
-			sample = (noise*0.4+0.23*sin(TAU*1480*u))*exp(-170*u)
-			if u > 0.022:
-				sample += (noise*0.18+0.14*sin(TAU*840*u))*exp(-125*(u-0.022))
-		if opening:
-			phase += TAU*(370-510*t+16*sin(63*t)+noise*23)/sound.mix_rate
-			var creak := sin(phase)+0.39*sin(phase*2.03)+0.25*noise
-			sample += 0.12*creak*sin(PI*t/0.32)*(0.68+0.32*sin(129*t))
-		else:
-			sample += 0.41*sin(TAU*106*t)*exp(-25*t)+0.24*sin(TAU*186*t)*exp(-38*t)
-			sample += noise*0.35*exp(-120*t)
-		bytes.encode_s16(i*2,int(clampf(sample,-1,1)*28000))
-	sound.data = bytes
-	return sound
 
 func _cue(id: String) -> AudioStreamWAV:
 	var notes: Array = NOTES[id]

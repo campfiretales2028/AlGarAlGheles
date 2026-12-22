@@ -10,10 +10,13 @@ var desired_velocity_x := 0.0
 var _anim: AnimationPlayer
 var _sprite: AnimatedSprite2D
 var _current := ""
+var door_arm := preload("res://scripts/DoorArm.gd").new()
 
 func _ready() -> void:
 	_anim = $AnimationPlayer
 	_sprite = $AnimatedSprite2D
+	add_child(door_arm)
+	door_arm.setup(faces_left)
 
 func _physics_process(delta: float) -> void:
 	velocity.x = desired_velocity_x
@@ -30,7 +33,7 @@ func use_level_clock() -> void:
 	play_anim("idle")
 
 func step_animation(delta: float) -> void:
-	_sprite.rotation = 0
+	_clear_grip()
 	if _anim.is_playing():
 		_anim.advance(delta)
 
@@ -53,31 +56,42 @@ func face(dir: float) -> void:
 	if dir != 0.0:
 		_sprite.flip_h = (dir > 0.0) if faces_left else (dir < 0.0)
 
-# Frame zero has the forward hand extended. Pivot at the planted foot as
-# the actor reaches, then brace on the opposite foot for the return pull.
-func reach_door(side: float, weight: float, pull: bool) -> void:
+func _clear_grip() -> void:
+	door_arm.visible = false
+	door_arm.legs.visible = false
+	_sprite.material = null
+	_sprite.position = Vector2.ZERO
+	_sprite.rotation = 0
+
+func reach_door(side: float, weight: float, pull: bool, knob: Vector2, stride: int) -> void:
 	face(side)
 	set_frame("walk", 3 if pull else 0)
 	rotation = 0
-	_sprite.rotation = side * weight * (-0.075 if pull else 0.14)
+	_sprite.rotation = side * weight * (-0.045 if pull else 0.065)
+	door_arm.pose(_sprite,side,to_local(knob),weight)
+	door_arm.step(_sprite,stride)
 
-func stair_pose(phase: float) -> void:
-	var progress := minf(phase,1.0-phase)*2.0
-	var step := smoothstep(0.32,0.82,progress)
-	var grip := smoothstep(0,0.23,progress)*(1.0-step)
-	if progress < 0.48:
-		reach_door(1,grip,phase > 0.5)
-		_sprite.rotation *= 0.35
+func stair_pose(phase: float, knob: Vector2) -> void:
+	var closing := phase > 0.5
+	var t := minf(phase,1.0-phase)
+	var through := smoothstep(0.30,0.46,t)
+	var grip := smoothstep(0.01,0.09,t)*(1.0-smoothstep(0.29,0.34,t))
+	var swing := smoothstep(0.09,0.29,t)
+	var brace := sin(PI*swing)
+	var offset := knob.x-global_position.x-(46.0 if faces_left else 41.0)+brace*(7 if closing else 12)
+	var foot_x := offset*smoothstep(0,0.09,t)*(1.0-through)
+	rotation = 0
+	scale = Vector2.ONE*(1.0-through*0.22)
+	modulate.a = 1.0-smoothstep(0.55,1.0,through)
+	_clear_grip()
+	_sprite.position = Vector2(foot_x,-through*31-absf(sin(through*TAU))*4+brace*3)
+	if t < 0.34:
+		reach_door(1,grip,closing,knob,roundi((1.0-swing)*3))
 	else:
-		face(-1)
-		set_frame("walk",int(step*5.0))
-		_sprite.rotation = -0.07*(1-step)
-	_sprite.position = Vector2(-(22 if faces_left else 16)*grip,-step*32-absf(sin(step*PI*2))*4)
-	scale = Vector2.ONE*(1.0-step*0.26)
-	modulate.a = 1.0-smoothstep(0.54,0.84,progress)
-	if phase >= 1:
-		_sprite.position = Vector2.ZERO
-		rotation = 0
+		face(1 if not closing else -1)
+		set_frame("walk",mini(5,int(through*6)))
+	if phase >= 1.0:
+		_clear_grip()
 		play_anim("idle")
 
 func teleport(x: float, y: float) -> void:

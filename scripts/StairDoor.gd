@@ -36,13 +36,16 @@ func setup(up: bool, action: Callable) -> void:
 	arrow.scale.y = 1 if up else -1
 	arrow.polygon = PackedVector2Array([Vector2(0,-11),Vector2(11,1),Vector2(4,1),Vector2(4,10),Vector2(-4,10),Vector2(-4,1),Vector2(-11,1)])
 
-func open(amount: float) -> void:
-	if openness == 0 and amount > 0: AudioManager.play_sfx("door_open")
+func open(amount: float, swing_time: float = 0.24) -> void:
+	if openness == 0 and amount > 0: AudioManager.play_sfx("door_open",swing_time)
 	if openness > 0 and amount <= 0: AudioManager.play_sfx("door_close")
 	openness = amount
 	var angle := amount * 1.46
-	leaf.transform = Transform2D(Vector2(cos(angle),-0.28*sin(angle)),Vector2.DOWN,Vector2(-47,-223))
+	leaf.transform = Transform2D(Vector2(cos(angle),-0.09*sin(angle)),Vector2.DOWN,Vector2(-47,-223))
 	leaf.self_modulate = Color.WHITE.darkened(amount*0.42)
+
+func knob_position() -> Vector2:
+	return leaf.to_global(Vector2(78,164))
 
 func _draw() -> void:
 	draw_rect(Rect2(-61,-238,124,243),Color("#271520"))

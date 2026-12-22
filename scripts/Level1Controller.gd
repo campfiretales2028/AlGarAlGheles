@@ -155,6 +155,7 @@ var upstairs := false
 var landing := Node2D.new()
 var doors: Array[Node2D] = []
 var door_time := -1.0
+const STAIR_TIME := 2.0
 var descending := false
 var bonus_button: Button
 var floor_label: Label
@@ -220,19 +221,22 @@ func _advance_patrol() -> void:
 	neighbor_routine_idx = (neighbor_routine_idx+1)%neighbor_routine.size()
 	neighbor_wait_timer = 0
 
-func _stair_animation(actor, source_upper: bool, phase: float) -> void:
-	phase = clampf(phase,0,1)
-	doors[int(source_upper)].open(smoothstep(0.11,0.31,phase)*(1-smoothstep(0.39,0.55,phase)))
-	doors[int(not source_upper)].open(smoothstep(0.45,0.61,phase)*(1-smoothstep(0.69,0.89,phase)))
-	actor.stair_pose(phase)
+func _stair_animation(actor, shadow, source_upper: bool, time: float) -> void:
+	var phase := clampf(time/STAIR_TIME,0,1)
+	var entry := doors[int(source_upper)]
+	var exit_door := doors[int(not source_upper)]
+	entry.open(smoothstep(0.09,0.29,phase)*(1-smoothstep(0.39,0.55,phase)))
+	exit_door.open(smoothstep(0.45,0.61,phase)*(1-smoothstep(0.71,0.91,phase)))
+	actor.stair_pose(phase,(entry if phase < 0.5 else exit_door).knob_position())
+	shadow.visible = phase < 0.39 or phase > 0.61
+	shadow.position = actor.position + actor._sprite.position
 
 func _abdo_on_stairs(delta: float) -> void:
 	var previous := abdo_stairs
 	abdo_stairs += delta
 	var t := abdo_stairs
-	_stair_animation(_neighbor_sprite,abdo_upstairs if previous < 0.65 else not abdo_upstairs,t/1.35)
-	shadow_n.visible = t < 0.24 or t > 1.04
-	if previous < 0.65 and t >= 0.65:
+	var source_upper := abdo_upstairs if previous < STAIR_TIME/2 else not abdo_upstairs
+	if previous < STAIR_TIME/2 and t >= STAIR_TIME/2:
 		abdo_upstairs = not abdo_upstairs
 		var parent := landing if abdo_upstairs else _world_layer
 		for node in [_neighbor_sprite,shadow_n,_bubble_abdo,warning,_flash]:
@@ -242,7 +246,8 @@ func _abdo_on_stairs(delta: float) -> void:
 		_neighbor_sprite.rotation = 0
 		neighbor_facing = -1
 		_neighbor_sprite.face(neighbor_facing)
-	if t >= 1.35:
+	_stair_animation(_neighbor_sprite,shadow_n,source_upper,t)
+	if t >= STAIR_TIME:
 		abdo_stairs = -1
 		_advance_patrol()
 
@@ -272,10 +277,16 @@ func _build_upstairs() -> void:
 	)
 	for boundary in [[ROOMS[0].x1,false,1],[ROOMS[1].x1,false,1],[ROOMS[2].x1,false,1],[444,true,1],[837,true,-1]]:
 		var passage := RoomDoor.new()
+		passage.glazed = boundary[0] == ROOMS[2].x1 or boundary[2] < 0
 		var parent := landing if boundary[1] else _world_layer
 		parent.add_child(passage)
 		passage.position = Vector2(boundary[0],FLOOR_Y)
-		passage.setup(boundary[1],boundary[2])
+		if boundary[0] == ROOMS[0].x1:
+			passage.setup(false,1,72,90)
+		elif boundary[0] == ROOMS[1].x1:
+			passage.setup(false,1,42,90)
+		else:
+			passage.setup(boundary[1],boundary[2])
 		passages.append(passage)
 	var floor_body := StaticBody2D.new()
 	var collision := CollisionShape2D.new()
@@ -323,14 +334,11 @@ func _start_travel() -> void:
 	_bubble_bassem_timer = 0
 	spotted_grace = 0
 	warning.visible = false
-	AudioManager.play_sfx("downstairs" if upstairs else "upstairs")
 
 func _travel(delta: float) -> void:
 	door_time += delta
 	var t := door_time
-	_stair_animation(_player_sprite,descending,t/1.25)
-	shadow_p.visible = t < 0.22 or t > 1.0
-	if t >= 0.6 and upstairs == descending:
+	if t >= STAIR_TIME/2 and upstairs == descending:
 		upstairs = not upstairs
 		var parent := landing if upstairs else _world_layer
 		_player_sprite.reparent(parent,false)
@@ -343,7 +351,8 @@ func _travel(delta: float) -> void:
 		floor_label.text = "الدور التاني" if upstairs else "الدور الأول"
 		hide_button.text = "استخبّى"
 		_hint_label.text = "ظبّط المنبّه وافتح عش الحمام. استخبّى تحت السرير أو ورا الزرع!" if upstairs else "رجعت للدور الأول. خد بالك من عبده!"
-	if t >= 1.25:
+	_stair_animation(_player_sprite,shadow_p,descending,t)
+	if t >= STAIR_TIME:
 		door_time = -1
 		_player_sprite.modulate = Color.WHITE
 		invuln_timer = 0.0 if upstairs else 0.8
@@ -729,7 +738,7 @@ func _update_route() -> void:
 	warning.position.x = neighbor_x-50
 	warning.value = spotted_grace/GRACE*100
 	shadow_p.position = Vector2(player_x,FLOOR_Y)
-	shadow_n.position = Vector2(neighbor_x,FLOOR_Y)
+	if abdo_stairs < 0: shadow_n.position = Vector2(neighbor_x,FLOOR_Y)
 	shadow_p.visible = not player_hidden
 	var p_h := clampf((FLOOR_Y-_player_sprite.position.y)/160.0,0.0,1.0)
 	shadow_p.scale = Vector2.ONE*(1.0-p_h*0.45)
@@ -768,7 +777,7 @@ func _process(delta: float) -> void:
 func _step(delta: float) -> void:
 	_step_gameplay(delta)
 	for passage in passages:
-		passage.update_door(delta,player_x if upstairs == passage.upper else INF,neighbor_x if abdo_upstairs == passage.upper and abdo_stairs < 0 else INF)
+		passage.update_door(delta,player_x if upstairs == passage.upper else INF,neighbor_x if abdo_upstairs == passage.upper and abdo_stairs < 0 else INF,accelerated)
 		if _catch_timer >= 0: continue
 		if passage.upper == upstairs and player_walk_anim > 0 and not player_hidden and door_time < 0:
 			_reach_passage(_player_sprite,passage,player_facing)
@@ -781,7 +790,7 @@ func _reach_passage(actor, passage: RoomDoor, facing: float) -> void:
 	if distance < 25 or distance > 85: return
 	var pull := offset*facing < 0
 	var strength := smoothstep(25,52,distance)*(1.0-smoothstep(60,85,distance))
-	actor.reach_door(signf(offset),strength,pull)
+	actor.reach_door(signf(offset),strength,pull,passage.knob_position(),roundi((distance-25)/20))
 
 func _step_gameplay(delta: float) -> void:
 	elapsed += delta
@@ -839,7 +848,7 @@ func _update_camera(delta: float) -> void:
 	var focus := player_x
 	var lead := player_facing*87.0 if player_walk_anim > 0 and _catch_timer < 0 else 0.0
 	if door_time >= 0:
-		var t := smoothstep(0.19,1.02,door_time)
+		var t := smoothstep(0.30,0.70,door_time/STAIR_TIME)
 		blend = 1.0-t if descending else t
 		focus = lerpf(DOOR_X[0],DOOR_X[1],blend)
 		lead = 0.0
@@ -996,7 +1005,6 @@ func _update_neighbor(delta: float) -> void:
 			_neighbor_sprite.face(1.0 if sin(elapsed*0.55) > 0.35 else -1.0)
 		if step.target == "stairs":
 			abdo_stairs = 0.0
-			AudioManager.play_sfx("downstairs" if abdo_upstairs else "upstairs")
 			if accelerated: _speed()
 			return
 		if neighbor_wait_timer <= 0.0:

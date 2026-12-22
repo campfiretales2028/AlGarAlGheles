@@ -79,7 +79,7 @@ func run():
 	check(level.door_time == t,"Transition during pause")
 	level._pause()
 	await process_frame
-	tick(85)
+	tick(85+roundi((level.STAIR_TIME-1.25)*60))
 	check(level.upstairs and level._player_sprite.get_parent() == level.landing,"Failed ascent")
 	check(level.inventory.has("salt"),"Lost inventory")
 	await snap("upper")
@@ -105,14 +105,14 @@ func run():
 	level.player_target_x = 800
 	tick(52)
 	click(level.doors[1].hit)
-	tick(163)
+	tick(163+roundi((level.STAIR_TIME-1.25)*60))
 	check(not level.upstairs and level._player_sprite.get_parent() == level._world_layer,"Failed descent")
 	for i in 2:
 		var event := InputEventKey.new()
 		event.keycode = KEY_E
 		event.pressed = true
 		level._unhandled_input(event)
-		tick(80)
+		tick(ceili(level.STAIR_TIME*60)+5)
 		check(level.upstairs == (i==0),"E interaction failed")
 	check(not level.bonus_button.visible,"Clock restored on revisit")
 	await snap("returned")
@@ -136,7 +136,7 @@ func run():
 	level.set_process(false)
 	await process_frame
 	level._go_to_door(0)
-	tick(250)
+	tick(250+roundi((level.STAIR_TIME-1.25)*60))
 	level.player_target_x = 210
 	tick(94)
 	click(level._world_badges["target_alarm"])

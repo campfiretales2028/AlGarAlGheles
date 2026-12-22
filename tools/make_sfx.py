@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Synthesize realistic foley-style SFX WAVs into assets/audio/sfx/.
-Recorded files take precedence over the synth cues in AudioManager."""
+Door recordings are maintained separately. See docs/DOOR_AUDIO.md."""
 import math, random, struct, wave, os
 
 SR = 44100
@@ -69,34 +69,6 @@ def thud(dur=0.35, freq=82):
     body = [math.sin(2 * math.pi * freq * i / SR) * math.exp(-i / (SR * 0.09)) for i in range(n)]
     knock = lowpass(noise(n), 0.08)
     return [b + 0.8 * k * math.exp(-i / (SR * 0.03)) for i, (b, k) in enumerate(zip(body, knock))]
-
-def rattle(dur=0.22):
-    out = [0.0] * int(SR * dur)
-    for k in range(7):
-        mix(out, click(0.02, 1600 + 300 * k), int(SR * (0.012 * k + rng.uniform(0, 0.006))), 0.5 * math.exp(-k * 0.35))
-    return out
-
-# --- Door open: handle turn, latch retract, hinge creak, soft stop ---
-def door_open():
-    out = [0.0] * int(SR * 1.05)
-    mix(out, click(0.04, 1900), 0, 0.8)                       # handle
-    mix(out, click(0.03, 2600), int(SR * 0.07), 0.9)         # latch
-    mix(out, creak(0.72, 620, 340), int(SR * 0.14), 0.85)    # hinge
-    mix(out, lowpass(noise(int(SR * 0.5)), 0.04), int(SR * 0.2), 0.25)  # air/wood
-    mix(out, thud(0.18, 64), int(SR * 0.86), 0.35)           # door meets stop
-    return out
-
-# --- Door close: swing whoosh, frame thud, latch snap, rattle ---
-def door_close():
-    out = [0.0] * int(SR * 0.85)
-    whoosh = bandpass(noise(int(SR * 0.34)), 480, 1.2)
-    whoosh = [v * math.sin(math.pi * i / len(whoosh)) for i, v in enumerate(whoosh)]
-    mix(out, whoosh, 0, 0.5)
-    mix(out, thud(0.4, 76), int(SR * 0.30), 1.0)             # frame impact
-    mix(out, click(0.03, 2800), int(SR * 0.315), 1.0)        # latch snap
-    mix(out, rattle(), int(SR * 0.33), 0.7)                  # handle/frame rattle
-    mix(out, creak(0.16, 300, 210, 0.3), int(SR * 0.05), 0.3)
-    return out
 
 # --- Stair creaks: four wooden steps, pitch rises going up ---
 def stairs(up=True):
@@ -167,12 +139,11 @@ def plants():
         mix(out, seg, at, 0.5)
     return out
 
-os.makedirs(OUT, exist_ok=True)
-save("door_open", door_open())
-save("door_close", door_close())
-save("upstairs", stairs(True))
-save("downstairs", stairs(False))
-save("alarm", alarm())
-save("pigeons", pigeons())
-save("bed_springs", bed())
-save("plants_rustle", plants())
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    save("upstairs", stairs(True))
+    save("downstairs", stairs(False))
+    save("alarm", alarm())
+    save("pigeons", pigeons())
+    save("bed_springs", bed())
+    save("plants_rustle", plants())
