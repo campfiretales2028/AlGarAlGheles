@@ -24,13 +24,29 @@ var _sfx_cache: Dictionary = {
 	"door_close": preload("res://assets/audio/sfx/door_close.wav"),
 }
 
+func _bus(name: String) -> int:
+	var idx := AudioServer.get_bus_index(name)
+	if idx < 0:
+		AudioServer.add_bus()
+		idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, name)
+		AudioServer.set_bus_send(idx, "Master")
+	return idx
+
+func apply_volumes() -> void:
+	AudioServer.set_bus_volume_db(_bus("Music"), linear_to_db(maxf(GameState.vol_music, 0.001)))
+	AudioServer.set_bus_volume_db(_bus("SFX"), linear_to_db(maxf(GameState.vol_sfx, 0.001)))
+	AudioServer.set_bus_volume_db(_bus("Voice"), linear_to_db(maxf(GameState.vol_voice, 0.001)))
+
 func _ready() -> void:
+	apply_volumes()
 	# Leave headroom for coincident voices, music and effects.
 	var limiter := AudioEffectHardLimiter.new()
 	limiter.ceiling_db = -1.5
 	AudioServer.add_bus_effect(0,limiter)
 	muted = GameState.settings.get_value("game","mute",false)
 	AudioServer.set_bus_mute(0,muted)
+	music.bus = "Music"
 	add_child(music)
 	music.stream = preload("res://assets/audio/match.wav")
 	music.volume_db = -9
@@ -39,12 +55,13 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	for speaker in ["abdo", "bassem"]:
 		var channel := AudioStreamPlayer.new()
+		channel.bus = "Voice"
 		add_child(channel)
 		_voices[speaker] = channel
 
 	for i: int in range(SFX_POOL_SIZE):
 		var p := AudioStreamPlayer.new()
-		p.bus = "Master"
+		p.bus = "SFX"
 		add_child(p)
 		_sfx_pool.append(p)
 

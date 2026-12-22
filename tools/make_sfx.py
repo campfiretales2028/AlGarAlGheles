@@ -147,3 +147,12 @@ if __name__ == "__main__":
     save("pigeons", pigeons())
     save("bed_springs", bed())
     save("plants_rustle", plants())
+
+def meow():
+    out=[0.0]*int(SR*0.65); phase=0.0
+    for i in range(len(out)):
+        t=i/SR; f=620+380*math.sin(math.pi*min(t/0.5,1))*(1-t*0.4)
+        phase+=f/SR; env=math.sin(math.pi*i/len(out))**1.2
+        out[i]=env*(math.sin(2*math.pi*phase)+0.35*math.sin(4*math.pi*phase)+0.15*math.sin(6*math.pi*phase))
+    return out
+save("meow", meow())

@@ -20,6 +20,7 @@ func _ready() -> void:
 	position = Vector2(_focus,DOWNSTAIRS_Y)
 
 func impact(duration: float, pixels: float) -> void:
+	if not GameState.shake: return
 	_duration = duration
 	_shake = duration
 	_strength = minf(3.0,pixels*0.32)

@@ -8,6 +8,7 @@ const FLOOR_Y := 556.0
 const PLAYER_SPEED := 310.0
 const NEIGHBOR_SPEED := 125.0
 const RAGE_GOAL := 100
+const PASS_RAGE := 57 # 4 of 7 pranks: episode passed, chase 100% for gold
 const TIME_LIMIT := 150.0
 const MAX_HEARTS := 3
 
@@ -158,6 +159,10 @@ var door_time := -1.0
 const STAIR_TIME := 2.0
 var descending := false
 var bonus_button: Button
+var _cat: Sprite2D
+var _cat_x := 640.0
+var _cat_dir := 1.0
+var _cat_cooldown := 0.0
 var floor_label: Label
 var hide_button: Button
 
@@ -303,6 +308,12 @@ func _build_upstairs() -> void:
 		door.position = Vector2(DOOR_X[i],526)
 		door.setup(i == 0,_go_to_door.bind(i))
 		doors.append(door)
+	_cat = Sprite2D.new()
+	_cat.texture = preload("res://assets/art/cat.png")
+	_cat.scale = Vector2.ONE * 84.0 / _cat.texture.get_height()
+	_cat.position = Vector2(_cat_x, FLOOR_Y - 42)
+	_cat.z_index = 6
+	landing.add_child(_cat)
 	bonus_button = UI.button(landing,Rect2(318,324,72,32),"+١٥ ث",func(): _queue_interaction("bonus",{"x":354.0}),true,14)
 	var clock_hit := Button.new()
 	bonus_button.add_child(clock_hit)
@@ -360,6 +371,7 @@ func _travel(delta: float) -> void:
 
 func _ready() -> void:
 	if GameState.fast: time_left = 90
+	if GameState.current_level == 2: time_left = 180
 	_build_world()
 	_build_upstairs()
 	_build_upper_tasks()
@@ -661,7 +673,7 @@ func _retry() -> void:
 	get_tree().reload_current_scene()
 
 func _menu() -> void:
-	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+	Transition.to_scene("res://scenes/MainMenu.tscn")
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and clock_running and not pause_box:
@@ -792,8 +804,26 @@ func _reach_passage(actor, passage: RoomDoor, facing: float) -> void:
 	var strength := smoothstep(25,52,distance)*(1.0-smoothstep(60,85,distance))
 	actor.reach_door(signf(offset),strength,pull,passage.knob_position(),roundi((distance-25)/20))
 
+func _update_cat(delta: float) -> void:
+	if not _cat: return
+	_cat_cooldown = maxf(0.0, _cat_cooldown - delta)
+	_cat_x += _cat_dir * 42.0 * delta
+	if _cat_x > 800.0: _cat_dir = -1.0
+	if _cat_x < 480.0: _cat_dir = 1.0
+	_cat.position = Vector2(_cat_x, FLOOR_Y - 42 + sin(elapsed * 6.0) * 2.0)
+	_cat.flip_h = _cat_dir < 0
+	# Basbousa alerts Abdo if Bassem rushes past her upstairs.
+	if upstairs and not player_hidden and player_walk_anim > 0 and absf(player_x - _cat_x) < 70.0 and _cat_cooldown <= 0.0:
+		_cat_cooldown = 6.0
+		AudioManager.play_sfx("meow")
+		_pop(_cat_x, "مياو!", UI.RED, true)
+		if (rage >= 40 or GameState.current_level == 2) and not abdo_upstairs and abdo_stairs < 0:
+			neighbor_routine_idx = 5
+			neighbor_wait_timer = 0.0
+
 func _step_gameplay(delta: float) -> void:
 	elapsed += delta
+	_update_cat(delta)
 	_player_sprite.step_animation(delta)
 	_neighbor_sprite.step_animation(delta)
 	if not clock_running:
@@ -819,7 +849,7 @@ func _step_gameplay(delta: float) -> void:
 	if ceili(time_left) != ceili(time_left-delta) and time_left <= 11: AudioManager.play_sfx("tick")
 	time_left = maxf(0.0, time_left - delta)
 	if time_left <= 0.0:
-		_finish_level(false)
+		_finish_level(rage >= PASS_RAGE)
 		return
 
 	# Timers
@@ -1510,7 +1540,7 @@ func _finish_level(won: bool) -> void:
 	elif _pending_reply.is_empty():
 		AudioManager.play_voice("bassem_win")
 	var box := UI.overlay(_ui_layer,422)
-	var title := "ملك المقالب!" if won else ("الوقت خلص!" if time_left <= 0 else "عبده قفشك!")
+	var title := ("ملك المقالب!" if rage >= RAGE_GOAL else "عدّيت الحلقة!") if won else ("الوقت خلص!" if time_left <= 0 else "عبده قفشك!")
 	UI.label(box,Rect2(0,20,580,65),title,36,UI.GOLD if won else UI.RED)
 	if won:
 		for x in [180.0,420.0,640.0,860.0,1100.0]:
@@ -1527,7 +1557,7 @@ func _finish_level(won: bool) -> void:
 			var tw := star.create_tween().set_parallel()
 			tw.tween_property(star,"scale",Vector2.ONE,0.5).set_delay(0.25+i*0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_property(star,"rotation",0.0,0.5).set_delay(0.25+i*0.28)
-	UI.label(box,Rect2(0,175,580,42),"المقالب   %d من 7      •      مكافأة التتابع   %d" % [pranks_triggered,bonus],19)
+	UI.label(box,Rect2(0,175,580,42),"الغيظ %d%%   •   المقالب %d من 7   •   مكافأة التتابع %d" % [rage,pranks_triggered,bonus],19)
 	UI.label(box,Rect2(0,226,580,42),"النتيجة   %d" % score,26,UI.MINT)
 	UI.label(box,Rect2(0,273,580,40),"أعلى نتيجة   %d" % GameState.best,18)
 	UI.button(box,Rect2(300,333,225,58),"العب تاني",_retry,true)

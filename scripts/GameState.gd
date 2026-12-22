@@ -46,9 +46,25 @@ var best := 0
 var SAVE := "user://match_night.cfg"
 var settings := ConfigFile.new()
 
+var vol_music := 0.8
+var vol_sfx := 1.0
+var vol_voice := 1.0
+var shake := true
+
 func load_settings() -> void:
 	if settings.load(SAVE) == OK:
 		best = settings.get_value("game","best",0)
+		vol_music = settings.get_value("audio","music",0.8)
+		vol_sfx = settings.get_value("audio","sfx",1.0)
+		vol_voice = settings.get_value("audio","voice",1.0)
+		shake = settings.get_value("game","shake",true)
+
+func save_audio() -> void:
+	settings.set_value("audio","music",vol_music)
+	settings.set_value("audio","sfx",vol_sfx)
+	settings.set_value("audio","voice",vol_voice)
+	settings.set_value("game","shake",shake)
+	settings.save(SAVE)
 
 func record(score: int) -> void:
 	best = maxi(score,best)
