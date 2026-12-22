@@ -300,7 +300,8 @@ const BASSEM_RIG := {
 	"arm_r": Rect2(0.02,0.38,0.5,0.24), "shoulder_r": Vector2(0.22,0.42),
 	"arm_l": Rect2(0.52,0.36,0.48,0.24), "shoulder_l": Vector2(0.60,0.42),
 	"eyes": [Vector2(0.588,0.252), Vector2(0.756,0.257)], "eye_r": 0.026,
-	"skin": Color("#f2a56b")
+	"skin": Color("#f2a56b"),
+	"sheet_dir": "res://assets/art/sprites/bassem", "sheet_anims": ["idle","walk","tiptoe","react"]
 }
 const ABDO_RIG := {
 	"head": Vector2(0,0.32), "neck": Vector2(0.40,0.27),
@@ -310,11 +311,13 @@ const ABDO_RIG := {
 	"arm_r": Rect2(0.0,0.28,0.30,0.32), "shoulder_r": Vector2(0.20,0.33),
 	"arm_l": Rect2(0.64,0.28,0.36,0.32), "shoulder_l": Vector2(0.72,0.33),
 	"eyes": [Vector2(0.330,0.145), Vector2(0.450,0.141)], "eye_r": 0.020,
-	"skin": Color("#e8a173")
+	"skin": Color("#e8a173"),
+	"sheet_dir": "res://assets/art/sprites/abdo", "sheet_anims": ["idle","walk","angry","react"]
 }
 
 func _character(tex: Texture2D, x: float, height: float, cfg: Dictionary) -> Node2D:
 	var actor: Node2D = CharacterRig.new()
+	actor.z_index = 7
 	actor.position = Vector2(x,FLOOR_Y)
 	_world_layer.add_child(actor)
 	actor.setup(tex,height,cfg)
