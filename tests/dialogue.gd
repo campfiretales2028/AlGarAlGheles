@@ -56,9 +56,21 @@ func run() -> void:
 	audio.stop_voices()
 	level._start_reaction("abdo_alarm")
 	check(audio.speaking("abdo"), "Alarm reaction has no voice")
-	audio._voices["abdo"].stop()
-	level._update_dialogue(0.2)
-	check(audio.speaking("bassem"), "Alarm reaction missing reply")
+	start = Time.get_ticks_msec()
+	while not audio.speaking("bassem") and Time.get_ticks_msec() - start < 8000:
+		level._update_dialogue(0.05)
+		await process_frame
+	check(audio.speaking("bassem"), "Alarm reply after natural finish")
+	audio.stop_voices()
+	# Text-only fallback: no recording, reply after the bubble duration.
+	audio._voice_cache["abdo_alarm"] = null
+	level._start_reaction("abdo_alarm")
+	check(not audio.speaking("abdo"), "Text-only reaction spoke")
+	level._update_dialogue(3.0)
+	check(not audio.speaking("bassem"), "Text-only reaction skipped")
+	level._update_dialogue(0.7)
+	check(audio.speaking("bassem"), "Text-only reaction missing reply")
+	audio._voice_cache.erase("abdo_alarm")
 	level._start_reaction("abdo_prank_tea")
 	level._say_abdo("abdo_caught", 2.8)
 	check(level._pending_reply.is_empty(), "Stale reply after capture")

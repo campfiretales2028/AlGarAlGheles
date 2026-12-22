@@ -99,7 +99,7 @@ func play_sfx(sfx_id: String, duration: float = 0.0) -> bool:
 	player.volume_db = SFX_DB.get(sfx_id,0.0)
 	player.pitch_scale = clampf(stream.get_length()/duration,0.75,2.0) if duration > 0 else 1.0
 	# Vary repeated foley slightly so no two doors sound identical.
-	if sfx_id in ["door_open","door_close","upstairs","downstairs"]:
+	if duration <= 0 and sfx_id in ["door_close","upstairs","downstairs"]:
 		player.pitch_scale *= randf_range(0.96,1.04)
 	player.play()
 	return true

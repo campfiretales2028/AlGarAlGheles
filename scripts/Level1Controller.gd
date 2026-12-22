@@ -54,8 +54,8 @@ var neighbor_routine: Array[Dictionary] = [
 	{"room": "hallway", "x": 465.0, "wait": 1.6, "voice": "", "target": "breaker"},
 	{"room": "balcony", "x": 1125.0, "wait": 4.0, "voice": "abdo_balcony", "target": "chair"},
 	{"room":"up","x":938.0,"wait":0.0,"voice":"","target":"stairs"},
-	{"room":"bedroom","x":175.0,"wait":2.1,"voice":"abdo_bedroom","target":"alarm"},
-	{"room":"roof","x":1020.0,"wait":2.2,"voice":"abdo_roof","target":"pigeons"},
+	{"room":"bedroom","x":175.0,"wait":3.4,"voice":"abdo_bedroom","target":"alarm"},
+	{"room":"roof","x":1020.0,"wait":3.0,"voice":"abdo_roof","target":"pigeons"},
 	{"room":"down","x":640.0,"wait":0.0,"voice":"","target":"stairs"},
 	{"room": "hallway", "x": 465.0, "wait": 1.4, "voice": "", "target": "floor_soap"}
 ]
@@ -1184,7 +1184,8 @@ func _toggle_hide(spot_id: String) -> void:
 	if player_hidden or spot_id == "":
 		if accelerated: _speed()
 		if player_hidden:
-			AudioManager.play_sfx({"bed":"bed_springs","plants":"plants_rustle"}.get(hidden_spot_id,"hide"))
+			var exit_sfx: String = {"bed":"bed_springs","plants":"plants_rustle"}.get(hidden_spot_id,"")
+			if exit_sfx != "": AudioManager.play_sfx(exit_sfx)
 		player_hidden = false
 		speed_button.visible = false
 		hidden_spot_id = ""
