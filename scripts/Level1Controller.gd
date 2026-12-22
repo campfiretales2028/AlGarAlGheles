@@ -1,0 +1,781 @@
+extends Node2D
+## Level1Controller — المستوى الأول: ليلة الماتش (Match Night)
+## Full playable Egyptian Neighbours-from-Hell style prototype in Godot 4.
+
+const VIEW_W := 1280.0
+const VIEW_H := 720.0
+const FLOOR_Y := 556.0
+const PLAYER_SPEED := 310.0
+const NEIGHBOR_SPEED := 125.0
+const RAGE_GOAL := 100
+const TIME_LIMIT := 150.0
+const MAX_HEARTS := 3
+
+# 4 cutaway rooms side-by-side (aligned to comic apartment_bg.png walls)
+const ROOMS := [
+	{"id": "kitchen", "x0": 0.0, "x1": 270.0, "center": 135.0},
+	{"id": "hallway", "x0": 270.0, "x1": 570.0, "center": 420.0},
+	{"id": "living", "x0": 570.0, "x1": 1035.0, "center": 802.0},
+	{"id": "balcony", "x0": 1035.0, "x1": 1280.0, "center": 1157.0}
+]
+
+# State
+var rage: int = 0
+var hearts: int = MAX_HEARTS
+var time_left: float = TIME_LIMIT
+var game_over: bool = false
+var pranks_triggered: int = 0
+var player_hidden: bool = false
+var hidden_spot_id: String = ""
+var invuln_timer: float = 0.0
+var spotted_grace: float = 0.0
+var shake_timer: float = 0.0
+var shake_strength: float = 0.0
+var power_cut_timer: float = 0.0
+var win_delay_timer: float = -1.0
+
+# Player
+var player_x: float = 150.0
+var player_target_x: float = 150.0
+var player_facing: int = 1
+var player_walk_anim: float = 0.0
+var inventory: Array[String] = []
+var selected_item: String = ""
+
+# Neighbor AI
+var neighbor_x: float = 740.0
+var neighbor_facing: int = 1
+var neighbor_walk_anim: float = 0.0
+var neighbor_wait_timer: float = 0.0
+var neighbor_stun_timer: float = 0.0
+var neighbor_routine_idx: int = 0
+var neighbor_routine: Array[Dictionary] = [
+	{"room": "living", "x": 740.0, "wait": 4.2, "voice": "abdo_match_watch", "target": "sofa"},
+	{"room": "hallway", "x": 465.0, "wait": 1.6, "voice": "", "target": "floor_soap"},
+	{"room": "kitchen", "x": 115.0, "wait": 3.8, "voice": "abdo_tea_make", "target": "kettle"},
+	{"room": "hallway", "x": 465.0, "wait": 1.6, "voice": "", "target": "breaker"},
+	{"room": "balcony", "x": 1125.0, "wait": 4.0, "voice": "", "target": "chair"},
+	{"room": "hallway", "x": 465.0, "wait": 1.4, "voice": "", "target": "floor_soap"}
+]
+
+# Interactive world definitions (aligned to comic apartment_bg.png props)
+var pickups: Array[Dictionary] = [
+	{"id": "salt", "room": "kitchen", "x": 108.0, "y": 286.0, "collected": false},
+	{"id": "soap", "room": "kitchen", "x": 236.0, "y": 388.0, "collected": false},
+	{"id": "horn", "room": "hallway", "x": 397.0, "y": 424.0, "collected": false},
+	{"id": "glue", "room": "living", "x": 784.0, "y": 448.0, "collected": false},
+	{"id": "wrench", "room": "balcony", "x": 1222.0, "y": 390.0, "collected": false}
+]
+
+var prank_targets: Array[Dictionary] = [
+	{"id": "kettle", "room": "kitchen", "x": 72.0, "y": 380.0, "needs": "salt", "voice": "abdo_prank_tea", "armed": false, "done": false},
+	{"id": "floor_soap", "room": "hallway", "x": 485.0, "y": 518.0, "needs": "soap", "voice": "abdo_prank_soap", "armed": false, "done": false},
+	{"id": "breaker", "room": "hallway", "x": 378.0, "y": 308.0, "needs": "wrench", "voice": "abdo_prank_tv", "armed": false, "done": false},
+	{"id": "sofa", "room": "living", "x": 655.0, "y": 418.0, "needs": "horn", "voice": "abdo_prank_horn", "armed": false, "done": false},
+	{"id": "chair", "room": "balcony", "x": 1129.0, "y": 452.0, "needs": "glue", "voice": "abdo_prank_glue", "armed": false, "done": false}
+]
+
+var hiding_spots: Array[Dictionary] = [
+	{"id": "wardrobe", "room": "hallway", "x": 458.0, "y": 338.0},
+	{"id": "curtain", "room": "living", "x": 706.0, "y": 284.0}
+]
+
+# Scene nodes
+var _world_layer: Node2D
+var _player_sprite: Sprite2D
+var _neighbor_sprite: Sprite2D
+var _power_overlay: ColorRect
+var _ui_layer: CanvasLayer
+var _rage_bar: ProgressBar
+var _rage_label: Label
+var hearts_ui: Array[TextureRect] = []
+var _timer_label: Label
+var _pranks_label: Label
+var _hint_label: Label
+var _inv_buttons: Array[Button] = []
+var _bubble_bassem: PanelContainer
+var _bubble_bassem_label: Label
+var _bubble_bassem_timer: float = 0.0
+var _bubble_abdo: PanelContainer
+var _bubble_abdo_label: Label
+var _bubble_abdo_timer: float = 0.0
+var _world_badges: Dictionary = {}
+var _pending_action: Dictionary = {}
+
+
+const UI = preload("res://scripts/UI.gd")
+const Icons = preload("res://scripts/Icons.gd")
+const GRACE := 1.05
+var pause_box: Panel
+var route: Label
+var warning: ProgressBar
+var shadow_p: Polygon2D
+var shadow_n: Polygon2D
+var elapsed := 0.0
+var reaction := ""
+var streak := 0
+var combo_time := 0.0
+var bonus := 0
+var speed_button: Button
+var accelerated := false
+var clock_running := false
+
+func _ready() -> void:
+	if GameState.fast: time_left = 90
+	_build_world()
+	_build_ui()
+	_refresh_hud()
+	_update_badge_highlights()
+	_update_route()
+	_say_bassem("bassem_intro", 4.5)
+	_update_bubbles(0)
+
+func _build_world() -> void:
+	_world_layer = Node2D.new()
+	add_child(_world_layer)
+	var bg := Sprite2D.new()
+	bg.texture = preload("res://assets/art/apartment_bg.png")
+	bg.centered = false
+	bg.scale = Vector2(1280,706)/bg.texture.get_size()
+	bg.position.y = -12
+	_world_layer.add_child(bg)
+	_power_overlay = ColorRect.new()
+	_power_overlay.color = Color(0.03,0.03,0.08,0.78)
+	_power_overlay.position = Vector2(570,95)
+	_power_overlay.size = Vector2(465,485)
+	_power_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_power_overlay.visible = false
+	_world_layer.add_child(_power_overlay)
+	for room in ROOMS:
+		var plate := UI.panel(_world_layer,Rect2(room.center-62,80,124,36),UI.PANEL,UI.GOLD,12)
+		UI.label(plate,Rect2(0,0,124,36),GameState.get_room_name(room.id),17)
+	shadow_n = _shadow(49)
+	shadow_p = _shadow(40)
+	_neighbor_sprite = _character(preload("res://assets/art/abdo.png"),neighbor_x,194)
+	_player_sprite = _character(preload("res://assets/art/bassem.png"),player_x,166)
+	for p in pickups: _badge("pickup",p,UI.GOLD)
+	for t in prank_targets: _badge("target",t,Color("#aedcff"))
+	for h in hiding_spots: _badge("hide",h,UI.MINT)
+	warning = _bar(_world_layer,Rect2(0,327,100,12),UI.RED)
+	warning.visible = false
+	var b1 := _create_speech_bubble(UI.PAPER,UI.INK)
+	_bubble_bassem = b1.panel
+	_bubble_bassem_label = b1.label
+	_world_layer.add_child(_bubble_bassem)
+	var b2 := _create_speech_bubble(Color("#ffdfce"),Color("#862920"))
+	_bubble_abdo = b2.panel
+	_bubble_abdo_label = b2.label
+	_world_layer.add_child(_bubble_abdo)
+
+func _character(tex: Texture2D, x: float, height: float) -> Sprite2D:
+	var actor := Sprite2D.new()
+	actor.texture = tex
+	actor.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	actor.scale = Vector2.ONE*height/tex.get_height()
+	actor.offset.y = -tex.get_height()*0.5
+	actor.position = Vector2(x,FLOOR_Y)
+	_world_layer.add_child(actor)
+	return actor
+
+func _shadow(width: float) -> Polygon2D:
+	var p := Polygon2D.new()
+	var points := PackedVector2Array()
+	for i in 32:
+		points.append(Vector2.from_angle(i*TAU/32)*Vector2(width,8))
+	p.polygon = points
+	p.color = Color(0.09,0.03,0.02,0.46)
+	_world_layer.add_child(p)
+	return p
+
+func _badge(kind: String, data: Dictionary, fill: Color) -> void:
+	var b := UI.button(_world_layer,Rect2(data.x-23,data.y-23,46,46),"",_queue_interaction.bind(kind,data))
+	UI.paint(b,fill,UI.INK,UI.INK,23)
+	b.pivot_offset = Vector2(23,23)
+	b.icon = Icons.get_icon("hide" if kind == "hide" else data.id)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width",33)
+	b.mouse_entered.connect(func():
+		if kind == "pickup":
+			var info := GameState.get_item_info(data.id)
+			_hint_label.text = info.name+"   •   "+info.hint
+		elif kind == "target":
+			_hint_label.text = GameState.get_target_name(data.id)+"   •   "+("المقلب جاهز!" if data.armed else "محتاج "+GameState.get_item_info(data.needs).name)
+		else: _hint_label.text = "استخبّى هنا لحد ما عبده يعدّي"
+	)
+	_world_badges[kind+"_"+data.id] = b
+
+func _create_speech_bubble(bg_col: Color, border_col: Color) -> Dictionary:
+	var panel := PanelContainer.new()
+	panel.visible = false
+	panel.z_index = 20
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg_col
+	st.border_color = border_col
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(12)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", st)
+
+	var lbl := Label.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_override("font",UI.face())
+	lbl.text_direction = Control.TEXT_DIRECTION_RTL
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.custom_minimum_size = Vector2(180, 0)
+	lbl.add_theme_font_size_override("font_size", 15)
+	lbl.add_theme_color_override("font_color", Color("#22150c"))
+	panel.add_child(lbl)
+	return {"panel": panel, "label": lbl}
+
+
+func _bar(parent: Node, rect: Rect2, color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	parent.add_child(bar)
+	bar.position = rect.position
+	bar.show_percentage = false
+	bar.size = rect.size
+	bar.add_theme_stylebox_override("background",UI.style(UI.INK,Color("#486573"),8,1,0))
+	bar.add_theme_stylebox_override("fill",UI.style(color,color,8,0,0))
+	return bar
+
+func _icon(parent: Node, id: String, rect: Rect2) -> TextureRect:
+	var icon := TextureRect.new()
+	parent.add_child(icon)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.texture = Icons.get_icon(id)
+	icon.position = rect.position
+	icon.size = rect.size
+	return icon
+
+func _build_ui() -> void:
+	_ui_layer = CanvasLayer.new()
+	add_child(_ui_layer)
+	var top := UI.panel(_ui_layer,Rect2(-4,-5,1288,79),UI.PANEL,UI.GOLD,0)
+	UI.button(top,Rect2(23,19,94,44),"توقيف",_pause,false,17)
+	_timer_label = UI.label(top,Rect2(123,10,136,58),"",29,UI.GOLD)
+	_timer_label.text_direction = Control.TEXT_DIRECTION_LTR
+	for i in MAX_HEARTS:
+		hearts_ui.append(_icon(top,"heart",Rect2(267+i*37,23,36,36)))
+	_rage_label = UI.label(top,Rect2(405,8,218,33),"",17)
+	_rage_bar = _bar(top,Rect2(405,45,218,16),UI.RED)
+	_pranks_label = UI.label(top,Rect2(636,15,175,48),"",19,UI.MINT)
+	route = UI.label(top,Rect2(804,16,259,46),"",17)
+	UI.label(top,Rect2(1065,13,207,52),"تحدّي سريع" if GameState.fast else "ليلة الماتش",24,UI.GOLD)
+	var bottom := UI.panel(_ui_layer,Rect2(-4,580,1288,146),UI.INK,UI.GOLD,0)
+	speed_button = UI.button(bottom,Rect2(1063,20,187,49),"سرّع الوقت ×٤",_speed,true,17)
+	speed_button.visible = false
+	var bag := UI.label(bottom,Rect2(1080,16,188,56),"شنطة باسم",23,UI.GOLD)
+	speed_button.visibility_changed.connect(func(): bag.visible = not speed_button.visible)
+	for i in 5:
+		var slot := UI.button(bottom,Rect2(866-i*178,20,166,49),"",_select_inventory_slot.bind(i),false,16)
+		slot.expand_icon = true
+		slot.add_theme_constant_override("icon_max_width",29)
+		_inv_buttons.append(slot)
+	UI.button(bottom,Rect2(29,20,110,49),"استخبّى",_try_quick_hide,false,17)
+	_hint_label = UI.label(bottom,Rect2(15,80,1250,45),"ابدأ بالملح الأصفر فوق البوتاجاز، وبعدها دوس على البرّاد. الوقت هيبدأ مع أول حركة.",18)
+	_refresh_inventory_ui()
+
+func _speed() -> void:
+	if player_hidden and not pause_box and not game_over:
+		accelerated = not accelerated
+		speed_button.text = "السرعة العادية" if accelerated else "سرّع الوقت ×٤"
+
+func _pause() -> void:
+	if game_over or win_delay_timer > 0: return
+	if pause_box:
+		pause_box.get_parent().queue_free()
+		pause_box = null
+		return
+	pause_box = UI.overlay(_ui_layer,408)
+	UI.label(pause_box,Rect2(0,18,580,60),"استراحة بين الشوطين",29,UI.GOLD)
+	UI.button(pause_box,Rect2(133,94,314,54),"كمّل اللعب",_pause,true)
+	UI.sound_button(pause_box,Rect2(133,161,314,54))
+	UI.button(pause_box,Rect2(133,228,314,54),"ابدأ من الأول",_retry)
+	UI.button(pause_box,Rect2(133,295,314,54),"القائمة الرئيسية",_menu)
+
+func _retry() -> void:
+	get_tree().reload_current_scene()
+
+func _menu() -> void:
+	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and clock_running and not pause_box:
+		_pause()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if game_over or win_delay_timer > 0: return
+	if event.is_action_pressed("ui_cancel"):
+		_pause()
+		return
+	if pause_box: return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.position.y > 75 and event.position.y < 580:
+			clock_running = true
+			_toggle_hide("")
+			_pending_action.clear()
+			player_target_x = clampf(event.position.x,55,1225)
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: _select_inventory_slot(event.keycode-KEY_1)
+			KEY_F: _speed()
+			KEY_SPACE: _try_quick_hide()
+			KEY_E: _interact_nearby()
+
+func _interact_nearby() -> void:
+	var distance := 118.0
+	var chosen := {}
+	for p in pickups:
+		if not p.collected and absf(p.x-player_x) < distance:
+			distance = absf(p.x-player_x)
+			chosen = p
+	for t in prank_targets:
+		if inventory.has(t.needs) and absf(t.x-player_x) < distance:
+			distance = absf(t.x-player_x)
+			chosen = t
+	if chosen.is_empty():
+		_hint_label.text = "قرّب من الأداة أو مكان المقلب واضغط E"
+	else:
+		_queue_interaction("target" if chosen.has("needs") else "pickup",chosen)
+
+func _update_route() -> void:
+	var idx := (neighbor_routine_idx + (1 if neighbor_wait_timer > 0 else 0)) % neighbor_routine.size()
+	route.text = "عبده رايح " + GameState.get_room_name(neighbor_routine[idx].room)
+	if neighbor_wait_timer > 0:
+		route.text += " بعد %d ث" % ceili(neighbor_wait_timer)
+	if not clock_running: route.text = "عبده بيتفرّج ع الماتش"
+	if neighbor_stun_timer > 0:
+		route.text = "مقلب ناجح!   × %d" % streak
+	if spotted_grace > 0: route.text = "عبده شافك! اهرب!"
+	route.add_theme_color_override("font_color",UI.RED if spotted_grace > 0 else UI.PAPER)
+	_timer_label.text = "%02d:%02d" % [floori(ceili(time_left)/60.0),ceili(time_left)%60]
+	_timer_label.add_theme_color_override("font_color",UI.RED if time_left <= 15 else UI.GOLD)
+	warning.visible = spotted_grace > 0
+	warning.position.x = neighbor_x-50
+	warning.value = spotted_grace/GRACE*100
+	shadow_p.position = Vector2(player_x,FLOOR_Y)
+	shadow_n.position = Vector2(neighbor_x,FLOOR_Y)
+	shadow_p.visible = not player_hidden
+
+func _process(delta: float) -> void:
+	if game_over or pause_box: return
+	if accelerated:
+		for i in 3:
+			if not accelerated or game_over: break
+			_step(delta)
+	if not game_over: _step(delta)
+
+func _step(delta: float) -> void:
+	elapsed += delta
+	if not clock_running:
+		clock_running = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_RIGHT)
+		_update_badge_highlights()
+		_update_bubbles(delta)
+		return
+	combo_time = maxf(0,combo_time-delta)
+	if combo_time == 0: streak = 0
+	# Countdown timer
+	if win_delay_timer > 0.0:
+		_update_neighbor(delta)
+		win_delay_timer -= delta
+		_update_screen_shake(delta)
+		_update_bubbles(delta)
+		if win_delay_timer <= 0.0:
+			_finish_level(true)
+		return
+
+	if ceili(time_left) != ceili(time_left-delta) and time_left <= 11: AudioManager.play_sfx("tick")
+	time_left = maxf(0.0, time_left - delta)
+	if time_left <= 0.0:
+		_finish_level(false)
+		return
+
+	# Timers
+	if invuln_timer > 0.0:
+		invuln_timer -= delta
+	if power_cut_timer > 0.0:
+		power_cut_timer -= delta
+		_power_overlay.visible = power_cut_timer > 0.0
+
+	_update_screen_shake(delta)
+	_update_player(delta)
+	_update_neighbor(delta)
+	_update_detection(delta)
+	_update_route()
+	_update_bubbles(delta)
+	_update_badge_highlights()
+
+func _update_player(delta: float) -> void:
+	var dir := 0.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		dir -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		dir += 1.0
+
+	if absf(dir) > 0.0:
+		if player_hidden:
+			_toggle_hide("")
+		_pending_action.clear()
+		player_x = clampf(player_x + dir * PLAYER_SPEED * delta, 55.0, VIEW_W - 55.0)
+		player_target_x = player_x
+		player_facing = 1 if dir > 0 else -1
+		player_walk_anim += delta * 12.0
+	elif absf(player_target_x - player_x) > 8.0:
+		var step_dir := signf(player_target_x - player_x)
+		player_x = move_toward(player_x,player_target_x,PLAYER_SPEED*delta)
+		player_facing = 1 if step_dir > 0 else -1
+		player_walk_anim += delta * 12.0
+	else:
+		player_walk_anim = 0.0
+		if not _pending_action.is_empty():
+			_execute_pending_action()
+
+	_player_sprite.position = Vector2(player_x, FLOOR_Y - absf(sin(player_walk_anim)) * 8.0)
+	_player_sprite.rotation = sin(player_walk_anim)*0.07
+	_player_sprite.scale.y = (166 + sin(elapsed*4)*1.5)/_player_sprite.texture.get_height()
+	_player_sprite.flip_h = player_facing < 0
+	if player_hidden:
+		_player_sprite.modulate = Color(1, 1, 1, 0.22)
+	elif invuln_timer > 0.0:
+		_player_sprite.modulate = Color(1, 1, 1, 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.02))
+	else:
+		_player_sprite.modulate = Color.WHITE
+
+func _update_neighbor(delta: float) -> void:
+	if neighbor_stun_timer > 0.0:
+		neighbor_stun_timer -= delta
+		var impact := clampf(neighbor_stun_timer-1.6,0,1)
+		_neighbor_sprite.rotation = sin(impact*PI)*(-1.15 if reaction == "floor_soap" else 0.24)
+		_neighbor_sprite.scale.y = (194 - (40 if reaction == "chair" else 13)*sin(impact*PI))/_neighbor_sprite.texture.get_height()
+		_neighbor_sprite.modulate = Color(1.0, 0.45, 0.45) if int(neighbor_stun_timer * 10) % 2 == 0 else Color.WHITE
+		_neighbor_sprite.position = Vector2(neighbor_x + sin(neighbor_stun_timer * 35.0) * 6.0, FLOOR_Y - (65 if reaction == "sofa" else 12)*sin(impact*PI))
+		return
+	_neighbor_sprite.modulate = Color.WHITE
+
+	_neighbor_sprite.rotation = sin(neighbor_walk_anim)*0.05
+	_neighbor_sprite.scale.y = (194+sin(elapsed*3)*2)/_neighbor_sprite.texture.get_height()
+	var step: Dictionary = neighbor_routine[neighbor_routine_idx]
+	var target_x: float = step.x
+
+	if absf(target_x - neighbor_x) > 8.0:
+		var move_dir := signf(target_x - neighbor_x)
+		neighbor_x = move_toward(neighbor_x,target_x,NEIGHBOR_SPEED*delta*(1.32 if GameState.fast else 1.0))
+		neighbor_facing = 1 if move_dir > 0 else -1
+		neighbor_walk_anim += delta * 7.5
+		_neighbor_sprite.position = Vector2(neighbor_x, FLOOR_Y - absf(sin(neighbor_walk_anim)) * 5.0)
+		_neighbor_sprite.flip_h = neighbor_facing > 0
+		# Check soap slip in hallway while walking
+		_check_armed_trap("floor_soap")
+	else:
+		neighbor_walk_anim = 0.0
+		_neighbor_sprite.position = Vector2(neighbor_x, FLOOR_Y)
+		if neighbor_wait_timer <= 0.0:
+			neighbor_wait_timer = step.wait
+			if step.target != "" and _check_armed_trap(step.target):
+				return
+			if step.voice != "":
+				_say_abdo(step.voice, 2.8)
+		else:
+			neighbor_wait_timer -= delta
+			if neighbor_wait_timer <= 0.0:
+				neighbor_routine_idx = (neighbor_routine_idx + 1) % neighbor_routine.size()
+				_move_to_routine_step()
+
+func _move_to_routine_step() -> void:
+	neighbor_wait_timer = 0.0
+
+func _check_armed_trap(target_id: String) -> bool:
+	for t in prank_targets:
+		if t.id == target_id and t.armed and not t.done:
+			if absf(neighbor_x - t.x) < (28.0 if target_id == "floor_soap" else 110.0):
+				t.done = true
+				t.armed = false
+				pranks_triggered += 1
+				rage = pranks_triggered * 20
+				reaction = target_id
+				if accelerated: _speed()
+				_burst(neighbor_x,target_id)
+				streak += 1
+				combo_time = 12
+				bonus += (streak-1)*100
+				_pop(neighbor_x,"+20%%   × %d" % streak,UI.GOLD)
+				neighbor_stun_timer = 2.6
+				_trigger_shake(0.45, 9.0)
+				_say_abdo(t.voice, 3.6)
+				_play_trap_sfx(target_id)
+				if target_id == "breaker":
+					power_cut_timer = 4.5
+					_power_overlay.visible = true
+				_refresh_hud()
+				var badge: Button = _world_badges.get("target_" + t.id)
+				if badge != null:
+					badge.visible = false
+				if rage >= RAGE_GOAL:
+					win_delay_timer = 1.6
+				return true
+	return false
+
+func _play_trap_sfx(target_id: String) -> void:
+	match target_id:
+		"floor_soap": AudioManager.play_sfx("sfx_slip")
+		"breaker": AudioManager.play_sfx("sfx_power_off")
+		"chair": AudioManager.play_sfx("glue")
+		"sofa": AudioManager.play_sfx("sfx_horn")
+		_: AudioManager.play_sfx("sfx_steam")
+
+func _update_detection(delta: float) -> void:
+	if player_hidden or invuln_timer > 0.0 or neighbor_stun_timer > 0.0 or (power_cut_timer > 0 and _get_room_id(player_x) == "living"):
+		spotted_grace = 0.0
+		return
+	var p_room := _get_room_id(player_x)
+	var n_room := _get_room_id(neighbor_x)
+	var ahead := (player_x-neighbor_x)*neighbor_facing
+	if p_room == n_room and ahead > -68 and ahead < 240:
+		if spotted_grace <= 0: AudioManager.play_sfx("alert")
+		spotted_grace += delta
+		if spotted_grace >= GRACE:
+			spotted_grace = 0.0
+			hearts -= 1
+			_pending_action.clear()
+			AudioManager.play_sfx("caught")
+			_hint_label.text = "خسرت قلب! استخبّى عند علامة العين أو عدّي من ورا عبده."
+			invuln_timer = 2.5
+			_say_abdo("abdo_caught", 2.8)
+			_trigger_shake(0.35, 11.0)
+			# Push Bassem to a safe distant room
+			player_x = 1120.0 if n_room == "kitchen" or n_room == "hallway" else 130.0
+			player_target_x = player_x
+			_player_sprite.position.x = player_x
+			_refresh_hud()
+			if hearts <= 0:
+				_finish_level(false)
+	else:
+		spotted_grace = maxf(0.0, spotted_grace - delta * 2.0)
+
+func _queue_interaction(kind: String, data: Dictionary) -> void:
+	if game_over:
+		return
+	if pause_box or win_delay_timer > 0: return
+	clock_running = true
+	if player_hidden:
+		var leave_only: bool = kind == "hide" and hidden_spot_id == data.id
+		_toggle_hide("")
+		if leave_only: return
+	_pending_action = {"kind": kind, "data": data}
+	player_target_x = clampf(data.x, 55.0, VIEW_W - 55.0)
+
+func _execute_pending_action() -> void:
+	var action := _pending_action.duplicate()
+	_pending_action.clear()
+	var kind: String = action.kind
+	var data: Dictionary = action.data
+
+	match kind:
+		"pickup":
+			if not data.collected:
+				data.collected = true
+				inventory.append(data.id)
+				selected_item = data.id
+				var badge: Button = _world_badges.get("pickup_" + data.id)
+				if badge != null:
+					badge.visible = false
+				AudioManager.play_sfx("sfx_pickup")
+				_hint_label.text = GameState.get_item_info(data.id).hint
+				_say_bassem("bassem_pickup", 2.0)
+				_refresh_inventory_ui()
+		"target":
+			if data.done or data.armed:
+				return
+			if inventory.has(data.needs):
+				AudioManager.play_sfx("arm")
+				_pop(data.x,"جاهز!",UI.MINT)
+				data.armed = true
+				inventory.erase(data.needs)
+				selected_item = inventory.back() if inventory else ""
+				_say_bassem("bassem_trap_set", 2.4)
+				var info := GameState.get_target_name(data.id)
+				_hint_label.text = "تمام! ركّبت المقلب في: " + info + " — استخبّى واستنّى الحاج عبده!"
+				_refresh_inventory_ui()
+			else:
+				_say_bassem("bassem_need_item", 2.0)
+				var needed := GameState.get_item_info(data.needs)
+				_hint_label.text = "محتاج أداة (" + str(needed.name) + ") عشان تركّب المقلب ده!"
+		"hide":
+			_toggle_hide(data.id)
+
+func _toggle_hide(spot_id: String) -> void:
+	if player_hidden or spot_id == "":
+		if accelerated: _speed()
+		speed_button.visible = false
+		player_hidden = false
+		hidden_spot_id = ""
+		if _hint_label.text.begins_with("إنت في"): _hint_label.text = "راقب عبده واستخبّى قبل ما يشوفك."
+	else:
+		speed_button.visible = true
+		player_hidden = true
+		AudioManager.play_sfx("hide")
+		_hint_label.text = "إنت في أمان! دوس مسافة أو اتحرك عشان تخرج."
+		hidden_spot_id = spot_id
+		_say_bassem("bassem_hide", 1.8)
+
+func _try_quick_hide() -> void:
+	if player_hidden:
+		_toggle_hide("")
+		return
+	var p_room := _get_room_id(player_x)
+	for h in hiding_spots:
+		if h.room == p_room:
+			_queue_interaction("hide", h)
+			return
+
+	_hint_label.text = "قرّب من الدولاب في الطرقة أو الستارة في الصالة عشان تستخبّى."
+
+func _select_inventory_slot(idx: int) -> void:
+	if idx < inventory.size():
+		var item_id := inventory[idx]
+		selected_item = "" if selected_item == item_id else item_id
+		if selected_item != "":
+			var info := GameState.get_item_info(selected_item)
+			_hint_label.text = str(info.name) + ": " + str(info.hint)
+		else:
+			_hint_label.text = "اختار أداة من الحقيبة تحت عشان تركّب بيها مقلب."
+		_refresh_inventory_ui()
+
+
+func _refresh_inventory_ui() -> void:
+	for i in _inv_buttons.size():
+		var btn := _inv_buttons[i]
+		btn.disabled = i >= inventory.size()
+		if btn.disabled:
+			btn.text = str(i+1)
+			btn.icon = null
+			UI.paint(btn,Color("#0b2936"),UI.PANEL,Color("#719396"))
+		else:
+			var id := inventory[i]
+			btn.icon = Icons.get_icon(id)
+			btn.text = GameState.get_item_info(id).name
+			var chosen := selected_item == id
+			UI.paint(btn,UI.GOLD if chosen else UI.PANEL,UI.GOLD,UI.INK if chosen else UI.PAPER)
+
+func _update_badge_highlights() -> void:
+	for t in prank_targets:
+		var b: Button = _world_badges["target_"+t.id]
+		if t.done: continue
+		var ready := inventory.has(t.needs)
+		var state := "done" if t.armed else ("ready" if ready else "locked")
+		if b.get_meta("state","") != state:
+			b.set_meta("state",state)
+			b.icon = Icons.get_icon("done" if t.armed else t.id)
+			UI.paint(b,UI.MINT if t.armed else (UI.GOLD if ready else Color("#aedcff")),UI.PAPER if ready else UI.INK,UI.INK,23)
+		b.scale = Vector2.ONE*(1.14+sin(elapsed*7)*0.10 if ready and selected_item == t.needs else (1.06 if ready else 0.91))
+	for h in hiding_spots:
+		_world_badges["hide_"+h.id].scale = Vector2.ONE*(1.2 if h.id == hidden_spot_id else 1.0)
+	for p in pickups:
+		_world_badges["pickup_"+p.id].position.y = p.y-23+sin(elapsed*3+p.x)*3
+
+func _refresh_hud() -> void:
+	_rage_bar.value = rage
+	_rage_label.text = "غيظ عبده   \u200e%d%%" % rage
+	_pranks_label.text = "المقالب   %d من 5" % pranks_triggered
+	for i in hearts_ui.size():
+		hearts_ui[i].modulate = Color.WHITE if i < hearts else Color(0.3,0.3,0.3,0.5)
+
+func _burst(x: float, id: String) -> void:
+	var prop := {"floor_soap":"floor_soap","breaker":"breaker","kettle":"salt","chair":"glue","sofa":"horn"}
+	for i in 11:
+		var sprite := Sprite2D.new()
+		sprite.texture = Icons.get_icon(prop[id] if i%3 == 0 else "star")
+		sprite.position = Vector2(x,413)
+		sprite.scale = Vector2.ONE*randf_range(0.18,0.34)
+		_world_layer.add_child(sprite)
+		var direction := Vector2.from_angle(PI*(1.04+0.092*i))
+		var end := sprite.position + direction*randf_range(106,179)
+		var tw := sprite.create_tween().set_parallel()
+		tw.tween_property(sprite,"position",end,0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(sprite,"rotation",direction.x*4,0.65)
+		tw.tween_property(sprite,"scale",Vector2.ZERO,0.25).set_delay(0.44)
+		tw.chain().tween_callback(sprite.queue_free)
+
+func _pop(x: float, value: String, color: Color) -> void:
+	var l := UI.label(_world_layer,Rect2(clampf(x-75,0,1130),303,150,48),value,26,color)
+	l.add_theme_constant_override("outline_size",9)
+	l.add_theme_color_override("font_outline_color",UI.INK)
+	l.text_direction = Control.TEXT_DIRECTION_LTR
+	var tween := l.create_tween()
+	tween.tween_property(l,"position:y",248,0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(l,"modulate:a",0,0.35)
+	tween.tween_callback(l.queue_free)
+
+func _say_bassem(voice_key: String, duration: float) -> void:
+	_bubble_bassem_label.text = GameState.get_voice_text(voice_key)
+	_bubble_bassem.visible = true
+	_bubble_bassem_timer = duration
+	AudioManager.play_voice(voice_key, true)
+
+func _say_abdo(voice_key: String, duration: float) -> void:
+	_bubble_abdo_label.text = GameState.get_voice_text(voice_key)
+	_bubble_abdo.visible = true
+	_bubble_abdo_timer = duration
+	AudioManager.play_voice(voice_key, true)
+
+func _update_bubbles(delta: float) -> void:
+	if _bubble_bassem_timer > 0.0:
+		_bubble_bassem_timer -= delta
+		_bubble_bassem.position = Vector2(clampf(player_x - 105.0, 10.0, VIEW_W - 220.0), 131.0)
+		if _bubble_bassem_timer <= 0.0:
+			_bubble_bassem.visible = false
+	if _bubble_abdo_timer > 0.0:
+		_bubble_abdo_timer -= delta
+		_bubble_abdo.position = Vector2(clampf(neighbor_x - 105.0, 10.0, VIEW_W - 220.0), 208.0 if _bubble_bassem.visible and absf(player_x-neighbor_x)<225 else 131.0)
+		if _bubble_abdo_timer <= 0.0:
+			_bubble_abdo.visible = false
+
+func _trigger_shake(duration: float, strength: float) -> void:
+	shake_timer = duration
+	shake_strength = strength
+
+func _update_screen_shake(delta: float) -> void:
+	if shake_timer > 0.0:
+		shake_timer -= delta
+		_world_layer.position = Vector2(
+			randf_range(-shake_strength, shake_strength)*minf(1,shake_timer*3),
+			randf_range(-shake_strength, shake_strength)*minf(1,shake_timer*3)
+		)
+	else:
+		_world_layer.position = Vector2.ZERO
+
+func _get_room_id(x: float) -> String:
+	for r in ROOMS:
+		if x >= r.x0 and x <= r.x1:
+			return r.id
+	return "living"
+
+
+func _finish_level(won: bool) -> void:
+	if game_over: return
+	game_over = true
+	var stars := hearts if won else 0
+	var score := pranks_triggered*500+bonus+(ceili(time_left)*10+stars*250 if won else 0)
+	GameState.last_stars = stars
+	GameState.last_pranks_triggered = pranks_triggered
+	GameState.last_rage = rage
+	if won:
+		GameState.record(score)
+	AudioManager.play_sfx("sfx_win" if won else "loss")
+	AudioManager.play_voice("bassem_win" if won else "abdo_caught")
+	var box := UI.overlay(_ui_layer,422)
+	var title := "ملك المقالب!" if won else ("الوقت خلص!" if time_left <= 0 else "عبده قفشك!")
+	UI.label(box,Rect2(0,20,580,65),title,36,UI.GOLD if won else UI.RED)
+	for i in 3:
+		var star := _icon(box,"star",Rect2(181+i*76,96,66,66))
+		if i >= stars: star.modulate = Color(0.3,0.4,0.5)
+	UI.label(box,Rect2(0,175,580,42),"المقالب   %d من 5      •      مكافأة التتابع   %d" % [pranks_triggered,bonus],19)
+	UI.label(box,Rect2(0,226,580,42),"النتيجة   %d" % score,26,UI.MINT)
+	UI.label(box,Rect2(0,273,580,40),"أعلى نتيجة   %d" % GameState.best,18)
+	UI.button(box,Rect2(300,333,225,58),"العب تاني",_retry,true)
+	UI.button(box,Rect2(55,333,225,58),"القائمة الرئيسية",_menu)
