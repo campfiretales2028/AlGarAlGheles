@@ -8,7 +8,7 @@ var current_level: int = 1
 var last_stars: int = 0
 var last_pranks_triggered: int = 0
 var last_rage: int = 0
-var unlocked_levels: int = 1
+var unlocked_levels: int = 5
 
 func _ready() -> void:
 	load_dialogue()
@@ -58,6 +58,12 @@ func load_settings() -> void:
 		vol_sfx = settings.get_value("audio","sfx",1.0)
 		vol_voice = settings.get_value("audio","voice",1.0)
 		shake = settings.get_value("game","shake",true)
+		unlocked_levels = settings.get_value("game","unlocked",5)
+
+func unlock(n: int) -> void:
+	unlocked_levels = maxi(unlocked_levels, mini(n,5))
+	settings.set_value("game","unlocked",unlocked_levels)
+	settings.save(SAVE)
 
 func save_audio() -> void:
 	settings.set_value("audio","music",vol_music)

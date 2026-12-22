@@ -388,6 +388,7 @@ func _ready() -> void:
 		_setup_episode(GameState.current_level)
 	_build_world()
 	_build_upstairs()
+	_episode_theme()
 	_build_upper_tasks()
 	_build_ui()
 	_refresh_hud()
@@ -402,6 +403,8 @@ var _npc_x := 500.0
 var _npc_dir := 1.0
 var _npc_cooldown := 0.0
 var _npc_name := ""
+var _npc_kind := ""
+var _npc_pause := 0.0
 
 func _setup_episode(ep: int) -> void:
 	# Difficulty progression: faster Abdo, less time, extra watcher per episode.
@@ -436,6 +439,7 @@ func _setup_episode(ep: int) -> void:
 		remap[["kettle","breaker","floor_soap","sofa","chair"][i]] = cfg.targets[i][0]
 	for stop in neighbor_routine:
 		if remap.has(stop.target): stop.target = remap[stop.target]
+	_npc_kind = cfg.npc
 	_spawn_npc(cfg.npc)
 
 func _spawn_npc(kind: String) -> void:
@@ -466,6 +470,11 @@ func _attach_npc() -> void:
 func _update_npc(delta: float) -> void:
 	if not _npc or not _npc.get_parent(): return
 	_npc_cooldown = maxf(0.0, _npc_cooldown - delta)
+	if _npc_pause > 0.0:
+		_npc_pause -= delta
+		_npc.pause()
+		return
+	_npc.play("walk")
 	_npc_x += _npc_dir * 78.0 * delta
 	if _npc_x > 1050.0: _npc_dir = -1.0
 	if _npc_x < 220.0: _npc_dir = 1.0
@@ -474,7 +483,9 @@ func _update_npc(delta: float) -> void:
 	if not upstairs and not player_hidden and absf(player_x - _npc_x) < 64.0 and _npc_cooldown <= 0.0:
 		_npc_cooldown = 7.0
 		_pop(_npc_x, _npc_name + ": عبده! تعالى شوف!", UI.RED)
-		AudioManager.play_sfx("meow")
+		_npc_pause = 1.2
+		_npc.flip_h = player_x < _npc_x
+		AudioManager.play_voice(_npc_kind + "_alert")
 		if not abdo_upstairs and abdo_stairs < 0:
 			neighbor_wait_timer = 0.0
 
@@ -499,6 +510,23 @@ func _setup_episode2() -> void:
 	var remap := {"sofa": "whites", "kettle": "washer", "breaker": "iron", "chair": "clothesline"}
 	for stop in neighbor_routine:
 		if remap.has(stop.target): stop.target = remap[stop.target]
+
+func _episode_theme() -> void:
+	# Roof (ep4) = bright daylight; basement/garage (ep5) = dark concrete mood.
+	if GameState.current_level == 5:
+		var sign := Label.new()
+		sign.text = "البدروم • الجراش"
+		sign.position = Vector2(560,180)
+		sign.add_theme_font_size_override("font_size",26)
+		sign.add_theme_color_override("font_color",UI.GOLD)
+		_world_layer.add_child(sign)
+	if GameState.current_level == 4:
+		var sign := Label.new()
+		sign.text = "السطح • تنفيضة العيد"
+		sign.position = Vector2(560,-250)
+		sign.add_theme_font_size_override("font_size",26)
+		sign.add_theme_color_override("font_color",UI.GOLD)
+		_world_layer.add_child(sign)
 
 func _build_world() -> void:
 	_world_layer = Node2D.new()
@@ -543,7 +571,7 @@ func _build_lighting() -> void:
 	# Warm evening apartment: dim the cutaway, then pool lamplight per room,
 	# TV glow flickering in the living room, cool moonlight on the balcony.
 	var canvas_mod := CanvasModulate.new()
-	canvas_mod.color = Color(0.86,0.8,0.78)
+	canvas_mod.color = {4:Color(1.0,0.97,0.86),5:Color(0.55,0.58,0.7),3:Color(0.92,0.84,0.74)}.get(GameState.current_level,Color(0.86,0.8,0.78))
 	add_child(canvas_mod)
 	var lamp_tex := _radial_texture(Color(1,1,1,1),Color(1,1,1,0))
 	var lamps := [
@@ -1681,6 +1709,7 @@ func _finish_level(won: bool) -> void:
 	GameState.last_rage = rage
 	if won:
 		GameState.record(score)
+		GameState.unlock(GameState.current_level + 1)
 	AudioManager.play_sfx("sfx_win" if won else "loss")
 	if not won:
 		_pending_reply = ""
@@ -1689,7 +1718,7 @@ func _finish_level(won: bool) -> void:
 	elif _pending_reply.is_empty():
 		AudioManager.play_voice("bassem_win")
 	var box := UI.overlay(_ui_layer,422)
-	var title := ("ملك المقالب!" if rage >= RAGE_GOAL else "عدّيت الحلقة!") if won else ("الوقت خلص!" if time_left <= 0 else "عبده قفشك!")
+	var title := ("اتحاد الملاك اتفكك! 🏆" if GameState.current_level == 5 else "ملك المقالب!" if rage >= RAGE_GOAL else "عدّيت الحلقة!") if won else ("الوقت خلص!" if time_left <= 0 else "عبده قفشك!")
 	UI.label(box,Rect2(0,20,580,65),title,36,UI.GOLD if won else UI.RED)
 	if won:
 		for x in [180.0,420.0,640.0,860.0,1100.0]:
