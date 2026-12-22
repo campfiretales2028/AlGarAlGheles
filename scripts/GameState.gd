@@ -50,6 +50,7 @@ var vol_music := 0.8
 var vol_sfx := 1.0
 var vol_voice := 1.0
 var shake := true
+var difficulty := 1 # 0 easy, 1 normal, 2 hard
 
 func load_settings() -> void:
 	if settings.load(SAVE) == OK:

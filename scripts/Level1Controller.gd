@@ -268,7 +268,7 @@ func _build_upstairs() -> void:
 	landing.position.y = -STOREY
 	_world_layer.add_child(landing)
 	var bg := Sprite2D.new()
-	bg.texture = preload("res://assets/art/upstairs.png")
+	bg.texture = preload("res://assets/art/roof_bg.png") if GameState.current_level == 4 else preload("res://assets/art/upstairs.png")
 	bg.centered = false
 	bg.scale = Vector2(1280,720)/bg.texture.get_size()
 	_slice_floor(bg,160)
@@ -409,7 +409,7 @@ var _npc_pause := 0.0
 func _setup_episode(ep: int) -> void:
 	# Difficulty progression: faster Abdo, less time, extra watcher per episode.
 	time_left = [0,150,180,170,160,150][ep]
-	neighbor_speed = [0,125.0,150.0,158.0,166.0,175.0][ep]
+	neighbor_speed = [0,125.0,150.0,158.0,166.0,175.0][ep] * [0.8,1.0,1.2][GameState.difficulty]
 	if ep == 2:
 		_setup_episode2()
 		return
@@ -475,6 +475,7 @@ func _update_npc(delta: float) -> void:
 		_npc.pause()
 		return
 	_npc.play("walk")
+	if randf() < delta * 0.08: _npc_pause = randf_range(0.8,1.8)
 	_npc_x += _npc_dir * 78.0 * delta
 	if _npc_x > 1050.0: _npc_dir = -1.0
 	if _npc_x < 220.0: _npc_dir = 1.0
@@ -501,7 +502,7 @@ func _setup_episode2() -> void:
 	prank_targets = [
 		{"id":"alarm","upper":true,"x":175.0,"y":350.0,"label":"ظبّط المنبّه","duration":1.5,"needs":"","voice":"abdo_alarm","armed":false,"done":false},
 		{"id":"pigeons","upper":true,"x":1020.0,"y":336.0,"label":"افتح العشّ","duration":2.1,"needs":"","voice":"abdo_pigeons","armed":false,"done":false},
-		{"id": "washer", "room": "kitchen", "x": 72.0, "y": 380.0, "needs": "detergent", "voice": "abdo_prank_tea", "armed": false, "done": false},
+		{"id": "washer", "room": "kitchen", "x": 72.0, "y": 380.0, "needs": "detergent", "voice": "abdo_washer", "armed": false, "done": false},
 		{"id": "floor_soap", "room": "hallway", "x": 485.0, "y": 518.0, "needs": "soap", "voice": "abdo_prank_soap", "armed": false, "done": false},
 		{"id": "iron", "room": "hallway", "x": 378.0, "y": 308.0, "needs": "bleach", "voice": "abdo_prank_tv", "armed": false, "done": false},
 		{"id": "whites", "room": "living", "x": 655.0, "y": 418.0, "needs": "dye", "voice": "abdo_prank_horn", "armed": false, "done": false},
@@ -532,7 +533,7 @@ func _build_world() -> void:
 	_world_layer = Node2D.new()
 	add_child(_world_layer)
 	var bg := Sprite2D.new()
-	bg.texture = preload("res://assets/art/apartment_bg.png")
+	bg.texture = preload("res://assets/art/basement_bg.png") if GameState.current_level == 5 else preload("res://assets/art/apartment_bg.png")
 	bg.centered = false
 	bg.scale = Vector2(1280,706)/bg.texture.get_size()
 	_slice_floor(bg,172)
@@ -990,6 +991,9 @@ func _update_cat(delta: float) -> void:
 
 func _step_gameplay(delta: float) -> void:
 	elapsed += delta
+	if GameState.current_level == 1 and elapsed < 24.0 and pranks_triggered == 0:
+		var steps := ["١) دوس على الملح فوق الكاونتر عشان تاخده","٢) دوس على براد الشاي عشان تركب المقلب","٣) استخبى عند علامة العين واستنى عبده","٤) راقب فقاعة تفكير عبده عشان تعرف رايح فين"]
+		_hint_label.text = steps[mini(int(elapsed/6.0),3)]
 	_update_cat(delta)
 	_update_npc(delta)
 	_player_sprite.step_animation(delta)
@@ -1241,7 +1245,7 @@ func _check_armed_trap(target_id: String) -> bool:
 				neighbor_stun_timer = 2.6
 				if upstairs == abdo_upstairs and absf(neighbor_x-_camera.position.x)<420:
 					_trigger_shake(0.45, 9.0)
-				_start_reaction(t.voice)
+				_start_reaction("abdo_"+t.id if ResourceLoader.exists("res://assets/audio/voices/abdo_"+t.id+".mp3") else t.voice)
 				_play_trap_sfx(target_id)
 				if target_id == "breaker":
 					power_cut_timer = 4.5
