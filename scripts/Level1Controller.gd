@@ -48,37 +48,11 @@ var neighbor_walk_anim: float = 0.0
 var neighbor_wait_timer: float = 0.0
 var neighbor_stun_timer: float = 0.0
 var neighbor_routine_idx: int = 0
-var neighbor_routine: Array[Dictionary] = [
-	{"room": "living", "x": 740.0, "wait": 4.2, "voice": "abdo_match_watch", "target": "sofa"},
-	{"room": "hallway", "x": 465.0, "wait": 1.6, "voice": "abdo_hallway", "target": "floor_soap"},
-	{"room": "kitchen", "x": 115.0, "wait": 3.8, "voice": "abdo_tea_make", "target": "kettle"},
-	{"room": "hallway", "x": 465.0, "wait": 1.6, "voice": "", "target": "breaker"},
-	{"room": "balcony", "x": 1125.0, "wait": 4.0, "voice": "abdo_balcony", "target": "chair"},
-	{"room":"up","x":938.0,"wait":0.0,"voice":"","target":"stairs"},
-	{"room":"bedroom","x":175.0,"wait":3.4,"voice":"abdo_bedroom","target":"alarm"},
-	{"room":"roof","x":1020.0,"wait":3.0,"voice":"abdo_roof","target":"pigeons"},
-	{"room":"down","x":640.0,"wait":0.0,"voice":"","target":"stairs"},
-	{"room": "hallway", "x": 465.0, "wait": 1.4, "voice": "", "target": "floor_soap"}
-]
-
-# Interactive world definitions (aligned to comic apartment_bg.png props)
-var pickups: Array[Dictionary] = [
-	{"id": "salt", "room": "kitchen", "x": 118.0, "y": 452.0, "collected": false},
-	{"id": "soap", "room": "kitchen", "x": 262.0, "y": 458.0, "collected": false},
-	{"id": "horn", "room": "hallway", "x": 397.0, "y": 432.0, "collected": false},
-	{"id": "glue", "room": "living", "x": 784.0, "y": 466.0, "collected": false},
-	{"id": "wrench", "room": "balcony", "x": 1216.0, "y": 516.0, "collected": false}
-]
-
-var prank_targets: Array[Dictionary] = [
-	{"id":"alarm","upper":true,"x":175.0,"y":350.0,"label":"ظبّط المنبّه","duration":1.5,"needs":"","voice":"abdo_alarm","armed":false,"done":false},
-	{"id":"pigeons","upper":true,"x":1020.0,"y":336.0,"label":"افتح العشّ","duration":2.1,"needs":"","voice":"abdo_pigeons","armed":false,"done":false},
-	{"id": "kettle", "room": "kitchen", "x": 72.0, "y": 380.0, "needs": "salt", "voice": "abdo_prank_tea", "armed": false, "done": false},
-	{"id": "floor_soap", "room": "hallway", "x": 485.0, "y": 518.0, "needs": "soap", "voice": "abdo_prank_soap", "armed": false, "done": false},
-	{"id": "breaker", "room": "hallway", "x": 378.0, "y": 308.0, "needs": "wrench", "voice": "abdo_prank_tv", "armed": false, "done": false},
-	{"id": "sofa", "room": "living", "x": 655.0, "y": 418.0, "needs": "horn", "voice": "abdo_prank_horn", "armed": false, "done": false},
-	{"id": "chair", "room": "balcony", "x": 1129.0, "y": 452.0, "needs": "glue", "voice": "abdo_prank_glue", "armed": false, "done": false}
-]
+const Plan = preload("res://scripts/EpisodePlan.gd")
+var neighbor_routine: Array[Dictionary] = []
+var pickups: Array[Dictionary] = []
+var prank_targets: Array[Dictionary] = []
+var _npc_upper := false
 
 var hiding_spots: Array[Dictionary] = [
 	{"id":"bed","upper":true,"room":"bedroom","x":244.0,"y":492.0,"hint":"استخبّى تحت السرير"},
@@ -138,6 +112,8 @@ var reaction := ""
 var streak := 0
 var golden_prank_id := "" # one random prank per run is golden (+500): replay surprise
 var golden_done := false
+const GOLD_HINT_TIME := 5.0
+var _tutorial_step := -1
 var combo_time := 0.0
 var bonus := 0
 var speed_button: Button
@@ -178,6 +154,7 @@ var setup_bar: ProgressBar
 func _build_upper_tasks() -> void:
 	for task in prank_targets:
 		if not task.get("upper",false): continue
+		_add_glow(landing,"target_"+task.id,Vector2(task.x,task.y),Color.TRANSPARENT)
 		var b := UI.button(landing,Rect2(task.x-26,task.y-26,52,52),"",_queue_interaction.bind("target",task),true,17)
 		UI.paint(b,UI.GOLD,UI.PAPER,UI.INK,26)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -186,7 +163,7 @@ func _build_upper_tasks() -> void:
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width",38)
 		b.mouse_entered.connect(func():
-			if not task.armed: _hint_label.text = task.label + " واستنّى لحد ما الشريط يتملي، وبعدها استخبّى عند علامة العين."
+			if not task.armed: _hint_label.text = _target_hint(task)
 		)
 		_world_badges["target_"+task.id] = b
 	for h in hiding_spots:
@@ -215,6 +192,7 @@ func _work_on_prank(delta: float) -> void:
 	setup_bar.value = 100.0*setup_time/setting.duration
 	_player_sprite.set_frame("react",0)
 	if setup_time < setting.duration: return
+	_consume_item(setting.needs)
 	setting.armed = true
 	var b: Button = _world_badges["target_"+setting.id]
 	b.icon = Icons.get_icon("done")
@@ -270,7 +248,7 @@ func _build_upstairs() -> void:
 	landing.position.y = -STOREY
 	_world_layer.add_child(landing)
 	var bg := Sprite2D.new()
-	bg.texture = preload("res://assets/art/roof_bg.png") if GameState.current_level == 4 else preload("res://assets/art/upstairs.png")
+	bg.texture = preload("res://assets/art/upstairs.png")
 	bg.centered = false
 	bg.scale = Vector2(1280,720)/bg.texture.get_size()
 	_slice_floor(bg,160)
@@ -284,6 +262,7 @@ func _build_upstairs() -> void:
 		trim.draw_rect(Rect2(-6,155,1292,3),Color("#bb7544"))
 	)
 	for boundary in [[ROOMS[0].x1,false,1],[ROOMS[1].x1,false,1],[ROOMS[2].x1,false,1],[444,true,1],[837,true,-1]]:
+		if GameState.current_level == 5 and not boundary[1]: continue
 		var passage := RoomDoor.new()
 		passage.glazed = boundary[0] == ROOMS[2].x1 or boundary[2] < 0
 		var parent := landing if boundary[1] else _world_layer
@@ -311,22 +290,8 @@ func _build_upstairs() -> void:
 		door.position = Vector2(DOOR_X[i],526)
 		door.setup(i == 0,_go_to_door.bind(i))
 		doors.append(door)
-	_cat = AnimatedSprite2D.new()
-	var sheet: Texture2D = preload("res://assets/art/cat_sheet.png")
-	var frames := SpriteFrames.new()
-	frames.add_animation("walk")
-	frames.set_animation_speed("walk", 7.0)
-	frames.set_animation_loop("walk", true)
-	var cell_w := sheet.get_width() / 6
-	for i in 6:
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet
-		atlas.region = Rect2(i * cell_w, 0, cell_w, sheet.get_height())
-		frames.add_frame("walk", atlas)
-	_cat.sprite_frames = frames
-	_cat.scale = Vector2.ONE * 78.0 / sheet.get_height()
+	_cat = preload("res://scripts/CatWalk.gd").new()
 	_cat.position = Vector2(_cat_x, FLOOR_Y - 39)
-	_cat.play("walk")
 	_cat.z_index = 6
 	landing.add_child(_cat)
 	bonus_button = UI.button(landing,Rect2(318,324,72,32),"+١٥ ث",func(): _queue_interaction("bonus",{"x":354.0}),true,14)
@@ -348,6 +313,7 @@ func _go_to_door(_index: int) -> void:
 	_queue_interaction("stairs",{"x":DOOR_X[int(upstairs)],"id":"door"})
 
 func _start_travel() -> void:
+	if not _npc_kind.is_empty(): AudioManager.stop_voice(_npc_kind)
 	door_time = 0.0
 	descending = upstairs
 	player_x = DOOR_X[int(upstairs)]
@@ -374,9 +340,14 @@ func _travel(delta: float) -> void:
 		player_target_x = player_x
 		_player_sprite.position = Vector2(player_x,FLOOR_Y)
 		shadow_p.position = _player_sprite.position
-		floor_label.text = "الدور التاني" if upstairs else "الدور الأول"
+		floor_label.text = _floor_name()
 		hide_button.text = "استخبّى"
-		_hint_label.text = "ظبّط المنبّه وافتح عش الحمام. استخبّى تحت السرير أو ورا الزرع!" if upstairs else "رجعت للدور الأول. خد بالك من عبده!"
+		if upstairs and GameState.current_level == 4:
+			_hint_label.text = "الدهان للكرسي والمشابك للغسيل على السطح. خلي بالك من ندى!"
+		elif upstairs:
+			_hint_label.text = "ظبّط المنبّه وافتح العش، واستخبّى تحت السرير أو ورا الزرع."
+		else:
+			_hint_label.text = "رجعت " + _floor_name() + "، خد بالك من عبده!"
 	_stair_animation(_player_sprite,shadow_p,descending,t)
 	if t >= STAIR_TIME:
 		door_time = -1
@@ -385,9 +356,8 @@ func _travel(delta: float) -> void:
 		_update_route()
 
 func _ready() -> void:
-	if GameState.fast: time_left = 90
-	if GameState.current_level >= 2:
-		_setup_episode(GameState.current_level)
+	AudioManager.set_episode_music(GameState.current_level)
+	_setup_episode(GameState.current_level)
 	_pick_golden_prank()
 	_build_world()
 	_build_upstairs()
@@ -399,11 +369,12 @@ func _ready() -> void:
 	_update_route()
 	_sync_hearing()
 	if golden_prank_id != "":
-		_hint_label.text = "⭐ المقلب الذهبي المرة دي: " + GameState.get_target_name(golden_prank_id) + " (+٥٠٠) — وبيتبدّل كل مرة تلعب!"
+		_hint_label.text = "★ " + GameState.get_target_name(golden_prank_id) + " (+٥٠٠)   •   ٤ مقالب للنجاح و٧ للفوز الكامل"
 	_say_bassem("bassem_intro" if GameState.current_level == 1 else "bassem_intro%d" % GameState.current_level, 4.5)
 	_update_bubbles(0)
 
-var _npc: AnimatedSprite2D
+const PatrolWalker := preload("res://scripts/PatrolWalker.gd")
+var _npc: PatrolWalker
 var _npc_x := 500.0
 var _npc_dir := 1.0
 var _npc_cooldown := 0.0
@@ -418,113 +389,76 @@ func _pick_golden_prank() -> void:
 	golden_prank_id = prank_targets[randi() % prank_targets.size()].id
 
 func _setup_episode(ep: int) -> void:
-	# Difficulty progression: faster Abdo, less time, extra watcher per episode.
-	time_left = [0,150,180,170,160,150][ep]
+	time_left = 90 if GameState.fast else [0,150,180,170,160,150][ep]
 	neighbor_speed = [0,125.0,150.0,158.0,166.0,175.0][ep] * [0.8,1.0,1.2][GameState.difficulty]
-	if ep == 2:
-		_setup_episode2()
-		return
-	var sets := {
-		3: {"npc":"wife","name":"الحاجة سعاد","items":["chili","sugar","oil","soap","horn"],
-			"targets":[["pot","chili"],["tea","sugar"],["doorstep","oil"],["floor_soap","soap"],["sofa","horn"]]},
-		4: {"npc":"daughter","name":"ندى","items":["paint","clothespin","bleach","soap","glue"],
-			"targets":[["roof_chair","paint"],["clothesline","clothespin"],["whites","bleach"],["floor_soap","soap"],["chair","glue"]]},
-		5: {"npc":"bawab","name":"عم حسن","items":["keys","flashlight","oil","wrench","horn"],
-			"targets":[["garage","keys"],["basement","flashlight"],["doorstep","oil"],["breaker","wrench"],["sofa","horn"]]}
-	}
-	var cfg: Dictionary = sets[ep]
-	_npc_name = cfg.name
-	var spots := [[118.0,452.0],[262.0,458.0],[397.0,432.0],[784.0,466.0],[1216.0,516.0]]
-	pickups.clear()
-	for i in cfg.items.size():
-		pickups.append({"id":cfg.items[i],"room":"","x":spots[i][0],"y":spots[i][1],"collected":false})
-	var tspots := [[72.0,380.0],[378.0,308.0],[485.0,518.0],[655.0,418.0],[1129.0,452.0]]
-	var voices := ["abdo_prank_tea","abdo_prank_tv","abdo_prank_soap","abdo_prank_horn","abdo_prank_glue"]
-	prank_targets = [
-		{"id":"alarm","upper":true,"x":175.0,"y":350.0,"label":"ظبّط المنبّه","duration":1.5,"needs":"","voice":"abdo_alarm","armed":false,"done":false},
-		{"id":"pigeons","upper":true,"x":1020.0,"y":336.0,"label":"افتح العشّ","duration":2.1,"needs":"","voice":"abdo_pigeons","armed":false,"done":false}]
-	for i in cfg.targets.size():
-		prank_targets.append({"id":cfg.targets[i][0],"room":"","x":tspots[i][0],"y":tspots[i][1],"needs":cfg.targets[i][1],"voice":voices[i],"armed":false,"done":false})
-	var remap := {}
-	for i in cfg.targets.size():
-		remap[["kettle","breaker","floor_soap","sofa","chair"][i]] = cfg.targets[i][0]
-	for stop in neighbor_routine:
-		if remap.has(stop.target): stop.target = remap[stop.target]
-	_npc_kind = cfg.npc
-	_spawn_npc(cfg.npc)
+	var spots: Array = Plan.BASEMENT if ep == 5 else Plan.APARTMENT
+	for id in Plan.UPPER:
+		prank_targets.append(Plan.target(id,""))
+	for i in Plan.ITEMS[ep].size():
+		var pair: Array = Plan.ITEMS[ep][i]
+		var pos: Vector2 = spots[i]
+		pickups.append({"id":pair[0],"x":pos.x,"y":pos.y,"room":_room_at(pos.x,false),"collected":false})
+		prank_targets.append(Plan.target(pair[1],pair[0]))
+	for task in prank_targets:
+		task.label = GameState.get_target_name(task.id)
+	for id in Plan.ROUTE[ep]:
+		neighbor_routine.append(Plan.stop(id))
+	neighbor_routine[0].wait = 4.2
+	neighbor_routine.append({"room":"up","x":DOOR_X[0],"wait":0.0,"voice":"","target":"stairs"})
+	var above: Array = Plan.ROOFTOP if ep == 4 else Plan.UPPER
+	for id in above:
+		neighbor_routine.append(Plan.stop(id))
+	neighbor_routine.append({"room":"down","x":DOOR_X[1],"wait":0.0,"voice":"","target":"stairs"})
+	if ep == 5:
+		hiding_spots[2].merge({"room":"garage","x":219.0,"y":272.0,"hint":"استخبّى ورا العربية"},true)
+		hiding_spots[3].merge({"room":"storage","x":1090.0,"y":434.0,"hint":"استخبّى ورا الكراتين"},true)
+	if ep >= 3:
+		_npc_kind = ["wife","daughter","bawab"][ep-3]
+		_npc_name = ["الحاجة سعاد","ندى","عم حسن"][ep-3]
+		_npc_upper = ep == 4
+		_npc_x = 970.0 if _npc_upper else 500.0
+		_spawn_npc(_npc_kind)
 
 func _spawn_npc(kind: String) -> void:
-	_npc = AnimatedSprite2D.new()
-	var sheet: Texture2D = load("res://assets/art/%s_sheet.png" % kind)
-	var frames := SpriteFrames.new()
-	frames.add_animation("walk")
-	frames.set_animation_speed("walk", 8.0)
-	frames.set_animation_loop("walk", true)
-	var cell_w := sheet.get_width() / 6
-	for i in 6:
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet
-		atlas.region = Rect2(i * cell_w, 0, cell_w, sheet.get_height())
-		frames.add_frame("walk", atlas)
-	_npc.sprite_frames = frames
-	_npc.scale = Vector2.ONE * 168.0 / sheet.get_height()
-	_npc.position = Vector2(_npc_x, FLOOR_Y - 84)
+	_npc = PatrolWalker.new(kind)
+	_npc.position = Vector2(_npc_x,FLOOR_Y)
 	_npc.z_index = 6
-	_npc.play("walk")
 	# Added to world layer in _build_actors via deferred call.
 	call_deferred("_attach_npc")
 
 func _attach_npc() -> void:
 	if _npc and _world_layer and not _npc.get_parent():
-		_world_layer.add_child(_npc)
+		var parent := landing if _npc_upper else _world_layer
+		parent.add_child(_npc)
 
 func _update_npc(delta: float) -> void:
 	if not _npc or not _npc.get_parent(): return
 	_npc_cooldown = maxf(0.0, _npc_cooldown - delta)
 	if _npc_pause > 0.0:
 		_npc_pause -= delta
-		_npc.pause()
+		_npc.advance(0.0,delta,signf(_npc.scale.x))
 		return
-	_npc.play("walk")
+	var before := _npc_x
 	if randf() < delta * 0.08: _npc_pause = randf_range(0.8,1.8)
-	for dx in [355.0,625.0,938.0]:
-		if absf(_npc_x-dx) < 4.0: _npc_pause = maxf(_npc_pause,0.45)
-	_npc_x += _npc_dir * 78.0 * delta
-	if _npc_x > 1050.0: _npc_dir = -1.0
-	if _npc_x < 220.0: _npc_dir = 1.0
-	_npc.position = Vector2(_npc_x, FLOOR_Y - 84)
-	_npc.flip_h = _npc_dir < 0
-	if not upstairs and not player_hidden and absf(player_x - _npc_x) < 64.0 and _npc_cooldown <= 0.0:
+	var limits := Vector2(860,1200) if _npc_upper else Vector2(220,1050)
+	_npc_x += _npc_dir * PatrolWalker.SPEED * delta
+	if _npc_x >= limits.y or _npc_x <= limits.x:
+		_npc_x = clampf(_npc_x,limits.x,limits.y)
+		_npc_dir *= -1
+		_npc_pause = 0.45
+	_npc.position.x = _npc_x
+	_npc.advance(_npc_x-before,delta,_npc_dir if before == _npc_x else signf(_npc_x-before))
+	if upstairs == _npc_upper and not player_hidden and _get_room_id(player_x) == _get_room_id(_npc_x) and absf(player_x - _npc_x) < 64.0 and _npc_cooldown <= 0.0:
 		_npc_cooldown = 7.0
-		_pop(_npc_x, _npc_name + ": عبده! تعالى شوف!", UI.RED)
+		_pop(_npc_x, _npc_name + " بتنادي عبده!" if _npc_upper else "يا عبده!", UI.RED, _npc_upper)
 		_npc_pause = 1.2
-		_npc.flip_h = player_x < _npc_x
+		_npc.advance(0,0,-1 if player_x < _npc_x else 1)
 		AudioManager.play_voice(_npc_kind + "_alert")
-		_pop(neighbor_x, "!", UI.RED)
-		if not abdo_upstairs and abdo_stairs < 0:
-			neighbor_wait_timer = 0.0
-
-func _setup_episode2() -> void:
-	# يوم الغسيل: laundry pranks with real objects and real consequences.
-	pickups = [
-		{"id": "detergent", "room": "kitchen", "x": 118.0, "y": 452.0, "collected": false},
-		{"id": "soap", "room": "kitchen", "x": 262.0, "y": 458.0, "collected": false},
-		{"id": "clothespin", "room": "hallway", "x": 397.0, "y": 432.0, "collected": false},
-		{"id": "dye", "room": "living", "x": 784.0, "y": 466.0, "collected": false},
-		{"id": "bleach", "room": "balcony", "x": 1216.0, "y": 516.0, "collected": false}
-	]
-	prank_targets = [
-		{"id":"alarm","upper":true,"x":175.0,"y":350.0,"label":"ظبّط المنبّه","duration":1.5,"needs":"","voice":"abdo_alarm","armed":false,"done":false},
-		{"id":"pigeons","upper":true,"x":1020.0,"y":336.0,"label":"افتح العشّ","duration":2.1,"needs":"","voice":"abdo_pigeons","armed":false,"done":false},
-		{"id": "washer", "room": "kitchen", "x": 72.0, "y": 380.0, "needs": "detergent", "voice": "abdo_washer", "armed": false, "done": false},
-		{"id": "floor_soap", "room": "hallway", "x": 485.0, "y": 518.0, "needs": "soap", "voice": "abdo_prank_soap", "armed": false, "done": false},
-		{"id": "iron", "room": "hallway", "x": 378.0, "y": 308.0, "needs": "bleach", "voice": "abdo_prank_tv", "armed": false, "done": false},
-		{"id": "whites", "room": "living", "x": 655.0, "y": 418.0, "needs": "dye", "voice": "abdo_prank_horn", "armed": false, "done": false},
-		{"id": "clothesline", "room": "balcony", "x": 1129.0, "y": 452.0, "needs": "clothespin", "voice": "abdo_prank_glue", "armed": false, "done": false}
-	]
-	var remap := {"sofa": "whites", "kettle": "washer", "breaker": "iron", "chair": "clothesline"}
-	for stop in neighbor_routine:
-		if remap.has(stop.target): stop.target = remap[stop.target]
+		if abdo_upstairs == _npc_upper and abdo_stairs < 0 and neighbor_stun_timer <= 0:
+			_pop(neighbor_x, "!", UI.RED,abdo_upstairs)
+			if neighbor_wait_timer > 0: _advance_patrol()
+			neighbor_facing = 1 if player_x > neighbor_x else -1
+			_neighbor_sprite.face(neighbor_facing)
 
 func _episode_theme() -> void:
 	# Roof (ep4) = bright daylight; basement/garage (ep5) = dark concrete mood.
@@ -559,7 +493,7 @@ func _build_world() -> void:
 	_world_layer.add_child(bg)
 	_power_overlay = ColorRect.new()
 	_power_overlay.color = Color(0.03,0.03,0.08,0.78)
-	_power_overlay.position = Vector2(570,160)
+	_power_overlay.position = Vector2(500 if GameState.current_level == 5 else 570,160)
 	_power_overlay.size = Vector2(465,430)
 	_power_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_power_overlay.visible = false
@@ -674,22 +608,24 @@ func _shadow(width: float) -> Polygon2D:
 	_world_layer.add_child(p)
 	return p
 
-func _badge(kind: String, data: Dictionary, fill: Color) -> void:
-	# The item itself sits in the room as a realistic prop with a soft glow;
-	# an invisible button over it handles clicks and hover.
-	var key: String = kind+"_"+data.id
+func _add_glow(parent: Node2D, key: String, pos: Vector2, tint: Color) -> Sprite2D:
 	var glow := Sprite2D.new()
 	glow.texture = _radial_texture(Color(1,1,1,0.85),Color(1,1,1,0))
-	glow.position = Vector2(data.x,data.y)
+	glow.position = pos
 	glow.scale = Vector2.ONE*0.34
-	glow.modulate = Color(fill,0.14 if kind == "pickup" else 0.0)
+	glow.modulate = tint
 	var glow_mat := CanvasItemMaterial.new()
 	glow_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	glow.material = glow_mat
 	glow.z_index = 4
-	_world_layer.add_child(glow)
+	parent.add_child(glow)
 	_prop_glows[key] = glow
+	return glow
+
+func _badge(kind: String, data: Dictionary, fill: Color) -> void:
+	var key: String = kind+"_"+data.id
+	var glow := _add_glow(_world_layer,key,Vector2(data.x,data.y),Color(fill,0.14 if kind == "pickup" else 0.0))
 	var prop: Sprite2D
 	var scene_prop := get_node_or_null("Props/"+key)
 	if scene_prop:
@@ -710,7 +646,7 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 	if not scene_prop:
 		prop.position = Vector2(data.x,data.y)
 	if kind == "target":
-		prop.visible = false # the real furniture is painted in the room
+		prop.visible = false # destination is drawn by its action button
 	if kind == "pickup":
 		var contact := Polygon2D.new()
 		var pts := PackedVector2Array()
@@ -728,7 +664,7 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 	prop.set_meta("base_scale",prop.scale)
 	prop.set_meta("base_y",data.y)
 	_world_props[key] = prop
-	var b := UI.button(_world_layer,Rect2(data.x-52,data.y-52,104,104),"",_queue_interaction.bind(kind,data))
+	var b := UI.button(_world_layer,Rect2(data.x-36,data.y-36,72,72),"",_queue_interaction.bind(kind,data))
 	UI.paint(b,Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,0),34)
 	for state in ["normal","hover","pressed","disabled","focus"]:
 		var sb: StyleBoxFlat = b.get_theme_stylebox(state).duplicate()
@@ -736,15 +672,22 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 		sb.shadow_offset = Vector2.ZERO
 		b.add_theme_stylebox_override(state,sb)
 	b.z_index = 6
+	if kind == "target":
+		b.icon = Icons.get_icon(data.id)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_constant_override("icon_max_width",36)
+		b.size = Vector2(64,64)
+		b.position = Vector2(data.x,data.y)-b.size/2
+		UI.paint(b,UI.SEA,UI.PAPER,UI.PAPER,32)
 	b.mouse_entered.connect(func():
 		prop.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(prop,"scale",prop.get_meta("base_scale")*1.22,0.16)
 		glow.modulate.a = 0.75
 		if kind == "pickup":
-			var info := GameState.get_item_info(data.id)
-			_hint_label.text = info.name+"   •   "+info.hint
+			_hint_label.text = _item_hint(data.id)
 		elif kind == "target":
-			_hint_label.text = GameState.get_target_name(data.id)+"   •   "+("المقلب جاهز!" if data.armed else "محتاج "+GameState.get_item_info(data.needs).name)
-		else: _hint_label.text = "استخبّى هنا لحد ما عبده يعدّي"
+			_hint_label.text = _target_hint(data)
+		else: _hint_label.text = data.get("hint","استخبّى هنا لحد ما عبده يعدّي")
 	)
 	b.mouse_exited.connect(func():
 		prop.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(prop,"scale",prop.get_meta("base_scale"),0.14)
@@ -805,6 +748,11 @@ func _icon(parent: Node, id: String, rect: Rect2) -> TextureRect:
 	icon.size = rect.size
 	return icon
 
+func _floor_name() -> String:
+	if GameState.current_level == 5: return "الشقة" if upstairs else "البدروم"
+	if GameState.current_level == 4 and upstairs: return "دور السطح"
+	return "الدور التاني" if upstairs else "الدور الأول"
+
 func _build_ui() -> void:
 	_ui_layer = CanvasLayer.new()
 	add_child(_ui_layer)
@@ -813,10 +761,8 @@ func _build_ui() -> void:
 	setup_bar = _bar(strip,Rect2(435,25,512,6),UI.GOLD)
 	setup_bar.hide()
 	route = UI.label(strip,Rect2(4,0,284,30),"",15,UI.GOLD)
-	var hints := {1:"٥ مقالب تحت و٢ فوق! ابدأ بالملح فوق البوتاجاز وبعدها دوس على البرّاد.",2:"يوم الغسيل! عبده أسرع وبسبوسة صاحية على طول — جهّز المقالب واستخبّى.",3:"عزومة المحشي! الحاجة سعاد بتلف في الشقة — لو شافتك هتنادي عبده!",4:"تنفيضة العيد! ندى بالموبايل على السطح — متخليهاش تصورك!",5:"اتحاد الملاك! عم حسن البواب في البدروم — أصعب حلقة!"}
-	_hint_label = UI.label(strip,Rect2(292,0,798,30),hints.get(GameState.current_level,hints[1]),17,UI.PAPER)
-	var ep_names := {1:"الدور الأول",2:"الحلقة ٢ • يوم الغسيل",3:"الحلقة ٣ • عزومة المحشي",4:"الحلقة ٤ • تنفيضة العيد",5:"الحلقة ٥ • اتحاد الملاك"}
-	floor_label = UI.label(strip,Rect2(1100,0,170,30),ep_names.get(GameState.current_level,"الدور الأول"),16,UI.MINT)
+	_hint_label = UI.label(strip,Rect2(292,0,798,30),"",17,UI.PAPER)
+	floor_label = UI.label(strip,Rect2(1100,0,170,30),_floor_name(),16,UI.MINT)
 	UI.button(dock,Rect2(15,39,82,43),"توقيف",_pause,false,15)
 	_timer_label = UI.label(dock,Rect2(102,34,103,52),"",25,UI.GOLD)
 	_timer_label.text_direction = Control.TEXT_DIRECTION_LTR
@@ -896,40 +842,45 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_E: _interact_nearby()
 
 func _interact_nearby() -> void:
-	if absf(player_x-DOOR_X[int(upstairs)]) < 75:
-		_go_to_door(int(upstairs))
-		return
-	if upstairs:
-		for task in prank_targets:
-			if task.get("upper",false) and not task.done and not task.armed and absf(player_x-task.x)<110:
-				_queue_interaction("target",task)
-				return
-		if bonus_button.visible and absf(player_x-354) < 105:
-			_queue_interaction("bonus",{"x":354.0})
-		else:
-			_hint_label.text = "قرّب من الباب واضغط E عشان تنزل."
-		return
 	var distance := 118.0
 	var chosen := {}
-	for p in pickups:
-		if not p.collected and absf(p.x-player_x) < distance:
-			distance = absf(p.x-player_x)
-			chosen = p
+	var kind := ""
+	var room := _get_room_id(player_x)
+	var stairs: float = DOOR_X[int(upstairs)]
+	if absf(player_x-stairs) < 75:
+		distance = absf(player_x-stairs)
+		kind = "stairs"
+	if upstairs:
+		if bonus_button.visible and absf(player_x-354) < minf(distance,105):
+			distance = absf(player_x-354)
+			chosen = {"x":354.0}
+			kind = "bonus"
+	else:
+		for p in pickups:
+			if not p.collected and p.room == room and absf(p.x-player_x) < distance:
+				distance = absf(p.x-player_x)
+				chosen = p
+				kind = "pickup"
 	for t in prank_targets:
-		if inventory.has(t.needs) and absf(t.x-player_x) < distance:
+		if t.upper != upstairs or t.room != room or t.armed or t.done: continue
+		if t.needs != "" and not inventory.has(t.needs): continue
+		if absf(t.x-player_x) < distance:
 			distance = absf(t.x-player_x)
 			chosen = t
-	if chosen.is_empty():
+			kind = "target"
+	if kind == "stairs":
+		_go_to_door(int(upstairs))
+	elif kind.is_empty():
 		_hint_label.text = "قرّب من الأداة أو مكان المقلب واضغط E"
 	else:
-		_queue_interaction("target" if chosen.has("needs") else "pickup",chosen)
+		_queue_interaction(kind,chosen)
 
 func _update_route() -> void:
 	var idx := (neighbor_routine_idx + (1 if neighbor_wait_timer > 0 else 0)) % neighbor_routine.size()
 	route.text = "عبده رايح " + GameState.get_room_name(neighbor_routine[idx].room)
 	if neighbor_wait_timer > 0:
 		route.text += " بعد %d ث" % ceili(neighbor_wait_timer)
-	if not clock_running: route.text = "عبده بيتفرّج ع الماتش"
+	if not clock_running: route.text = "عبده بيتفرّج ع الماتش" if GameState.current_level == 1 else "ابدأ الحركة عشان الوقت يبدأ"
 	if neighbor_stun_timer > 0:
 		route.text = "مقلب ناجح!   × %d" % streak
 	if abdo_upstairs != upstairs and abdo_stairs < 0 and neighbor_stun_timer <= 0:
@@ -960,11 +911,11 @@ func _update_route() -> void:
 func _update_thought() -> void:
 	var idx := (neighbor_routine_idx + (1 if neighbor_wait_timer > 0 else 0)) % neighbor_routine.size()
 	var tid: String = neighbor_routine[idx].target
-	var icon_map := {"washer":"detergent","whites":"dye","clothesline":"clothespin","iron":"bleach","pot":"chili","tea":"sugar","doorstep":"oil","roof_chair":"paint","garage":"keys","basement":"flashlight"}
-	_hud_thought_icon.texture = Icons.get_icon(icon_map.get(tid,tid))
+	_hud_thought_icon.texture = Icons.get_icon(tid)
 
 func _exit_tree() -> void:
 	AudioManager.stop_voices()
+	AudioManager.set_episode_music(0)
 
 func _process(delta: float) -> void:
 	if pause_box: return
@@ -986,7 +937,10 @@ func _process(delta: float) -> void:
 func _step(delta: float) -> void:
 	_step_gameplay(delta)
 	for passage in passages:
-		passage.update_door(delta,player_x if upstairs == passage.upper else INF,neighbor_x if abdo_upstairs == passage.upper and abdo_stairs < 0 else INF,accelerated)
+		var other: float = neighbor_x if abdo_upstairs == passage.upper and abdo_stairs < 0 else INF
+		if _npc and _npc_upper == passage.upper and absf(_npc_x-passage.position.x) < absf(other-passage.position.x):
+			other = _npc_x
+		passage.update_door(delta,player_x if upstairs == passage.upper else INF,other,accelerated)
 		if _catch_timer >= 0: continue
 		if passage.upper == upstairs and player_walk_anim > 0 and not player_hidden and door_time < 0:
 			_reach_passage(_player_sprite,passage,player_facing)
@@ -1014,17 +968,22 @@ func _update_cat(delta: float) -> void:
 		_cat_cooldown = 6.0
 		AudioManager.play_sfx("meow")
 		_pop(_cat_x, "مياو!", UI.RED, true)
-		if (rage >= 40 or GameState.current_level >= 2) and not abdo_upstairs and abdo_stairs < 0:
-			neighbor_routine_idx = 5
-			neighbor_wait_timer = 0.0
+		if abdo_upstairs and abdo_stairs < 0 and neighbor_stun_timer <= 0 and neighbor_wait_timer > 0:
+			_advance_patrol()
 
 func _step_gameplay(delta: float) -> void:
 	elapsed += delta
-	if GameState.current_level == 1 and elapsed < 24.0 and pranks_triggered == 0:
-		var steps := ["١) دوس على الملح فوق الكاونتر عشان تاخده","٢) دوس على براد الشاي عشان تركب المقلب","٣) استخبى عند علامة العين واستنى عبده","٤) راقب فقاعة تفكير عبده عشان تعرف رايح فين"]
-		_hint_label.text = steps[mini(int(elapsed/6.0),3)]
+	if not clock_running and elapsed >= GOLD_HINT_TIME and _tutorial_step < 0:
+		_tutorial_step = 0
+		_hint_label.text = [
+			"خد الملح من المطبخ ودوس على براد الشاي.",
+			"خد المسحوق للغسالة. الصبغة للهدوم البيضا والكلور للقميص.",
+			"الشطة للمحشي والسكر للشاي. خليك بعيد عن الحاجة سعاد.",
+			"خد الدهان والمشابك معاك فوق. ندى بتراقب السطح!",
+			"خد المفاتيح لباب الجراش واستخبى ورا العربية أو الكراتين."
+		][GameState.current_level-1]
 	_update_cat(delta)
-	_update_npc(delta)
+	if clock_running and _catch_timer < 0: _update_npc(delta)
 	_player_sprite.step_animation(delta)
 	_neighbor_sprite.step_animation(delta)
 	if not clock_running:
@@ -1155,7 +1114,7 @@ func _update_player(delta: float) -> void:
 
 	var walking := player_walk_anim > 0.0
 	var tiptoe := upstairs == abdo_upstairs and abdo_stairs < 0 and walking and not player_hidden and _get_room_id(player_x) == _get_room_id(neighbor_x) and absf(player_x-neighbor_x) < 300.0
-	var near: bool = upstairs == abdo_upstairs and not player_hidden and abdo_stairs < 0 and absf(player_x-neighbor_x) < (230.0 if _warn_active else 190.0)
+	var near: bool = upstairs == abdo_upstairs and _get_room_id(player_x) == _get_room_id(neighbor_x) and not player_hidden and abdo_stairs < 0 and absf(player_x-neighbor_x) < (230.0 if _warn_active else 190.0)
 	if near and not _warn_active:
 		_saved_hint = _hint_label.text
 		AudioManager.play_sfx("tick")
@@ -1207,7 +1166,7 @@ func _update_neighbor(delta: float) -> void:
 			_float_icon("anger",Vector2(neighbor_x+randf_range(-26,26),_abdo_y(FLOOR_Y-196)),0.34,74.0)
 		var impact := clampf(neighbor_stun_timer-1.6,0,1)
 		_neighbor_sprite.rotation = sin(impact*PI)*(-0.55 if reaction == "floor_soap" else 0.12)
-		_neighbor_sprite.set_frame("react",{"floor_soap":0,"sofa":1,"chair":2,"kettle":3,"breaker":5,"alarm":1,"pigeons":3}.get(reaction,5))
+		_neighbor_sprite.set_frame("react",{"floor_soap":0,"sofa":1,"chair":2,"kettle":3,"breaker":5,"alarm":1,"pigeons":3,"tea":3,"pot":3,"roof_chair":2,"washer":1,"clothesline":3,"garage":4}.get(reaction,5))
 		_neighbor_sprite.scale.y = 1.0-(0.2 if reaction == "chair" else 0.07)*sin(impact*PI)
 		_neighbor_sprite.modulate = Color(1.0, 0.45, 0.45) if int(neighbor_stun_timer * 10) % 2 == 0 else Color.WHITE
 		_neighbor_sprite.position = Vector2(neighbor_x + sin(neighbor_stun_timer * 35.0) * 6.0, FLOOR_Y - (65 if reaction in ["sofa","alarm"] else 12)*sin(impact*PI))
@@ -1234,8 +1193,9 @@ func _update_neighbor(delta: float) -> void:
 		neighbor_walk_anim += delta * 7.5
 		_neighbor_sprite.position = Vector2(neighbor_x, FLOOR_Y)
 		_neighbor_sprite.face(neighbor_facing)
-		# Check soap slip in hallway while walking
-		_check_armed_trap("floor_soap")
+		# Floor hazards trigger on contact, including between patrol stops.
+		for task in prank_targets:
+			if task.reaction == "floor_soap" and task.armed and _check_armed_trap(task.id): break
 	else:
 		neighbor_walk_anim = 0.0
 		_neighbor_sprite.play_anim("angry" if rage >= 60 else "idle")
@@ -1244,7 +1204,8 @@ func _update_neighbor(delta: float) -> void:
 		if rage >= 60 and sin(elapsed*7.0) > 0.96:
 			_puff(Vector2(neighbor_x+randf_range(-24,24),_abdo_y(FLOOR_Y-3)),0.7)
 		if rage < 60:
-			_neighbor_sprite.face(1.0 if sin(elapsed*0.55) > 0.35 else -1.0)
+			neighbor_facing = 1 if sin(elapsed*0.55) > 0.35 else -1
+			_neighbor_sprite.face(neighbor_facing)
 		if step.target == "stairs":
 			abdo_stairs = 0.0
 			if accelerated: _speed()
@@ -1263,35 +1224,36 @@ func _update_neighbor(delta: float) -> void:
 func _check_armed_trap(target_id: String) -> bool:
 	for t in prank_targets:
 		if t.get("upper",false) == abdo_upstairs and t.id == target_id and t.armed and not t.done:
-			if absf(neighbor_x - t.x) < (28.0 if target_id == "floor_soap" else 110.0):
+			if absf(neighbor_x - t.x) < (28.0 if t.reaction == "floor_soap" else 12.0):
 				t.done = true
 				t.armed = false
 				pranks_triggered += 1
 				var previous_rage := rage
 				rage = roundi(RAGE_GOAL*float(pranks_triggered)/prank_targets.size())
-				reaction = target_id
+				reaction = t.reaction
 				if accelerated: _speed()
 				_burst(neighbor_x,target_id)
 				Engine.time_scale = 0.32
 				get_tree().create_timer(0.34,true,false,true).timeout.connect(func(): Engine.time_scale = 1.0)
-				AudioManager.play_sfx("boing" if target_id in ["sofa","chair","floor_soap"] else "drumroll")
+				AudioManager.play_sfx("boing" if reaction in ["sofa","chair","floor_soap","roof_chair"] else "drumroll")
 				var jump := create_tween()
 				jump.tween_property(self,"_jump_offset",46.0,0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				jump.tween_property(self,"_jump_offset",0.0,0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 				streak += 1
 				combo_time = 12
 				bonus += (streak-1)*100
+				var result := "+%d%%   × %d" % [rage-previous_rage,streak]
 				if target_id == golden_prank_id and not golden_done:
 					golden_done = true
 					bonus += 500
-					_pop(neighbor_x,"⭐ مقلب ذهبي +٥٠٠",UI.GOLD,abdo_upstairs)
-				_pop(neighbor_x,"+%d%%   × %d" % [rage-previous_rage,streak],UI.GOLD,abdo_upstairs)
+					result = "★ +٥٠٠\n" + result
+				_pop(neighbor_x,result,UI.GOLD,abdo_upstairs)
 				neighbor_stun_timer = 2.6
 				if upstairs == abdo_upstairs and absf(neighbor_x-_camera.position.x)<420:
 					_trigger_shake(0.45, 9.0)
-				_start_reaction("abdo_"+t.id if ResourceLoader.exists("res://assets/audio/voices/abdo_"+t.id+".mp3") else t.voice)
-				_play_trap_sfx(target_id)
-				if target_id == "breaker":
+				_start_reaction(t.voice)
+				_play_trap_sfx(reaction)
+				if reaction == "breaker":
 					power_cut_timer = 4.5
 					_power_overlay.visible = true
 				_refresh_hud()
@@ -1310,11 +1272,14 @@ func _play_trap_sfx(target_id: String) -> void:
 		"floor_soap": AudioManager.play_sfx("sfx_slip")
 		"breaker": AudioManager.play_sfx("sfx_power_off")
 		"chair": AudioManager.play_sfx("glue")
+		"roof_chair","whites","iron","clothesline": AudioManager.play_sfx("plants_rustle")
+		"garage": AudioManager.play_sfx("door_close")
+		"basement": AudioManager.play_sfx("click")
 		"sofa": AudioManager.play_sfx("sfx_horn")
 		_: AudioManager.play_sfx("sfx_steam")
 
 func _update_detection(delta: float) -> void:
-	if upstairs != abdo_upstairs or abdo_stairs >= 0 or player_hidden or invuln_timer > 0.0 or neighbor_stun_timer > 0.0 or (power_cut_timer > 0 and _get_room_id(player_x) == "living"):
+	if upstairs != abdo_upstairs or abdo_stairs >= 0 or player_hidden or invuln_timer > 0.0 or neighbor_stun_timer > 0.0 or (power_cut_timer > 0 and _get_room_id(player_x) in ["living","entrance"]):
 		spotted_grace = 0.0
 		return
 	var p_room := _get_room_id(player_x)
@@ -1340,11 +1305,29 @@ func _update_detection(delta: float) -> void:
 			_catch_timer = 0.0
 			_catch_from = neighbor_x
 			_toss_from = player_x
-			_toss_to = 1120.0 if n_room in ["kitchen","hallway","bedroom","landing"] else 130.0
+			_toss_to = 1120.0 if player_x < 640 else 130.0
 			_pending_action.clear()
 			_refresh_hud()
 	else:
 		spotted_grace = maxf(0.0, spotted_grace - delta * 2.0)
+
+func _target_hint(task: Dictionary) -> String:
+	if task.armed: return task.label+" • المقلب جاهز!"
+	if task.needs == "": return task.label+" • اثبت لحد ما الشريط يتملي"
+	return task.label+" • محتاج "+GameState.get_item_info(task.needs).name
+
+func _item_hint(id: String) -> String:
+	for task in prank_targets:
+		if task.needs == id:
+			var floor_name := "فوق" if task.upper else "تحت"
+			return "%s ← %s • %s، %s" % [GameState.get_item_info(id).name,task.label,floor_name,GameState.get_room_name(task.room)]
+	return GameState.get_item_info(id).hint
+
+func _consume_item(id: String) -> void:
+	if id.is_empty(): return
+	inventory.erase(id)
+	selected_item = inventory.back() if inventory else ""
+	_refresh_inventory_ui()
 
 func _queue_interaction(kind: String, data: Dictionary) -> void:
 	if game_over:
@@ -1392,11 +1375,15 @@ func _execute_pending_action() -> void:
 				_collect_animation(data)
 				AudioManager.play_sfx("sfx_pickup")
 				_particles(Vector2(data.x,data.y),"spark",16,UI.GOLD,150.0,120.0)
-				_hint_label.text = GameState.get_item_info(data.id).hint
+				_hint_label.text = _item_hint(data.id)
 				_say_bassem("bassem_pickup", 2.0)
 				_refresh_inventory_ui()
 		"target":
 			if data.done or data.armed:
+				return
+			if data.needs != "" and not inventory.has(data.needs):
+				_say_bassem("bassem_need_item",2.0)
+				_hint_label.text = _target_hint(data)
 				return
 			if data.get("upper",false):
 				setting = data
@@ -1411,16 +1398,15 @@ func _execute_pending_action() -> void:
 				_particles(Vector2(data.x,data.y),"spark",18,UI.MINT,160.0,140.0)
 				_ring(Vector2(data.x,data.y),UI.MINT,58.0)
 				data.armed = true
-				inventory.erase(data.needs)
-				selected_item = inventory.back() if inventory else ""
+				_consume_item(data.needs)
+				var button: Button = _world_badges["target_"+data.id]
+				button.icon = Icons.get_icon("done")
+				UI.paint(button,UI.MINT,UI.INK,UI.INK,32)
+				button.disabled = true
 				_say_bassem("bassem_trap_set", 2.4)
 				var info := GameState.get_target_name(data.id)
 				_hint_label.text = "تمام! ركّبت المقلب في: " + info + " — استخبّى واستنّى الحاج عبده!"
-				_refresh_inventory_ui()
-			else:
-				_say_bassem("bassem_need_item", 2.0)
-				var needed := GameState.get_item_info(data.needs)
-				_hint_label.text = "محتاج أداة (" + str(needed.name) + ") عشان تركّب المقلب ده!"
+
 		"hide":
 			_toggle_hide(data.id)
 
@@ -1450,19 +1436,18 @@ func _try_quick_hide() -> void:
 		return
 	var p_room := _get_room_id(player_x)
 	for h in hiding_spots:
-		if h.room == p_room:
+		if h.get("upper",false) == upstairs and h.room == p_room:
 			_queue_interaction("hide", h)
 			return
 
-	_hint_label.text = "قرّب من السرير أو الزرع عشان تستخبّى." if upstairs else "قرّب من الدولاب في الطرقة أو الستارة في الصالة عشان تستخبّى."
+	_hint_label.text = "قرّب من علامة العين في نفس الدور عشان تستخبّى."
 
 func _select_inventory_slot(idx: int) -> void:
 	if idx < inventory.size():
 		var item_id := inventory[idx]
 		selected_item = "" if selected_item == item_id else item_id
 		if selected_item != "":
-			var info := GameState.get_item_info(selected_item)
-			_hint_label.text = str(info.name) + ": " + str(info.hint)
+			_hint_label.text = _item_hint(item_id)
 		else:
 			_hint_label.text = "اختار أداة من الحقيبة تحت عشان تركّب بيها مقلب."
 		_refresh_inventory_ui()
@@ -1481,17 +1466,22 @@ func _refresh_inventory_ui() -> void:
 			var id := inventory[i]
 			btn.icon = Icons.get_icon(id)
 			btn.text = ""
-			btn.tooltip_text = GameState.get_item_info(id).name
+			btn.tooltip_text = _item_hint(id)
 			var chosen := selected_item == id
 			UI.paint(btn,UI.GOLD if chosen else UI.PANEL,UI.GOLD,UI.INK if chosen else UI.PAPER)
 
 func _update_badge_highlights() -> void:
 	for t in prank_targets:
-		if t.done or t.get("upper",false): continue
-		var is_ready := inventory.has(t.needs)
+		if t.done: continue
 		var glow: Sprite2D = _prop_glows["target_"+t.id]
-		var prop: Sprite2D = _world_props["target_"+t.id]
-		glow.modulate = Color(UI.MINT,0.55) if t.armed else (Color(UI.GOLD,0.65+0.25*sin(elapsed*7)) if t.id == golden_prank_id and not golden_done else (Color(UI.GOLD,0.5+0.15*sin(elapsed*7)) if is_ready and selected_item == t.needs else Color(1,1,1,0)))
+		if t.armed:
+			glow.modulate = Color(UI.MINT,0.55)
+		elif t.id == golden_prank_id and not golden_done:
+			glow.modulate = Color(UI.GOLD,0.7+0.25*sin(elapsed*7))
+		elif inventory.has(t.needs) and selected_item == t.needs:
+			glow.modulate = Color(UI.GOLD,0.5+0.15*sin(elapsed*7))
+		else:
+			glow.modulate = Color.TRANSPARENT
 	for h in hiding_spots:
 		if h.get("upper",false): continue
 		var prop: Sprite2D = _world_props["hide_"+h.id]
@@ -1638,10 +1628,14 @@ func _burst(x: float, id: String) -> void:
 	_particles(Vector2(x,_abdo_y(413)),theme[0],26,theme[1],240.0,300.0 if id != "kettle" else -60.0)
 	_particles(Vector2(x,_abdo_y(413)),"star",14,UI.GOLD,200.0)
 	_ring(Vector2(x,_abdo_y(413)),theme[1],86.0)
-	var prop := {"alarm":"alarm","pigeons":"pigeons","floor_soap":"floor_soap","breaker":"breaker","kettle":"salt","chair":"glue","sofa":"horn","washer":"detergent","iron":"bleach","whites":"dye","clothesline":"clothespin","pot":"chili","tea":"sugar","doorstep":"oil","roof_chair":"paint","garage":"keys","basement":"flashlight"}
+	var burst_icon := id
+	for task in prank_targets:
+		if task.id == id and task.needs != "":
+			burst_icon = task.needs
+			break
 	for i in 11:
 		var sprite := Sprite2D.new()
-		sprite.texture = Icons.get_icon(prop.get(id,"star") if i%3 == 0 else "star")
+		sprite.texture = Icons.get_icon(burst_icon if i%3 == 0 else "star")
 		sprite.position = Vector2(x,_abdo_y(413))
 		sprite.scale = Vector2.ONE*randf_range(0.18,0.34)
 		_world_layer.add_child(sprite)
@@ -1739,7 +1733,12 @@ func _trigger_shake(duration: float, strength: float) -> void:
 	_camera.impact(duration,strength)
 
 func _get_room_id(x: float) -> String:
-	if upstairs:
+	return _room_at(x,upstairs)
+
+func _room_at(x: float, upper: bool) -> String:
+	if not upper and GameState.current_level == 5:
+		return "garage" if x < 500 else ("storage" if x > 1000 else "entrance")
+	if upper:
 		return "bedroom" if x < 444 else ("roof" if x > 837 else "landing")
 	for r in ROOMS:
 		if x >= r.x0 and x <= r.x1:
@@ -1761,7 +1760,7 @@ func _finish_level(won: bool) -> void:
 	AudioManager.play_sfx("sfx_win" if won else "loss")
 	if not won:
 		_pending_reply = ""
-		if _can_hear_abdo() and (hearts > 0 or not AudioManager.speaking("abdo")):
+		if hearts <= 0 and _can_hear_abdo() and not AudioManager.speaking("abdo"):
 			AudioManager.play_voice("abdo_caught")
 	elif _pending_reply.is_empty():
 		AudioManager.play_voice("bassem_win")
@@ -1786,6 +1785,16 @@ func _finish_level(won: bool) -> void:
 	UI.label(box,Rect2(0,175,580,42),"الغيظ %d%%   •   المقالب %d من 7   •   مكافأة %d%s" % [rage,pranks_triggered,bonus,"   •   ⭐ الذهبي اتعمل!" if golden_done else ""],19)
 	UI.label(box,Rect2(0,226,580,42),"النتيجة   %d" % score,26,UI.MINT)
 	UI.label(box,Rect2(0,273,580,40),"أعلى نتيجة   %d" % GameState.best,18)
-	UI.button(box,Rect2(300,333,225,58),"العب تاني",_retry,true)
-	UI.button(box,Rect2(55,333,225,58),"القائمة الرئيسية",_menu)
+	if won and GameState.current_level < 5:
+		UI.button(box,Rect2(367,333,191,58),"الحلقة الجاية",_next_episode,true,18)
+		UI.button(box,Rect2(192,333,165,58),"العب تاني",_retry,false,17)
+		UI.button(box,Rect2(23,333,159,58),"القائمة",_menu,false,17)
+	else:
+		UI.button(box,Rect2(300,333,225,58),"العب تاني",_retry,true)
+		UI.button(box,Rect2(55,333,225,58),"القائمة الرئيسية",_menu)
 
+func _next_episode() -> void:
+	if not game_over or GameState.current_level >= 5: return
+	GameState.current_level += 1
+	GameState.fast = false
+	get_tree().reload_current_scene()

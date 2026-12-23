@@ -16,7 +16,7 @@ func _ready() -> void:
 	_anim = $AnimationPlayer
 	_sprite = $AnimatedSprite2D
 	add_child(door_arm)
-	door_arm.setup(faces_left)
+	door_arm.setup(faces_left,_sprite)
 
 func _physics_process(delta: float) -> void:
 	velocity.x = desired_velocity_x

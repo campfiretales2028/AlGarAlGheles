@@ -4,6 +4,16 @@ extends RefCounted
 # Each icon gets a soft drop shadow, a darker ink outline and a white
 # highlight so the props read clearly at badge size (33px) and in bursts.
 const PATHS := {
+	"washer":'<rect x="4" y="2" width="24" height="28" rx="3" fill="#faf4df"/><path d="M4 9h24M8 6h6M23 6h1"/><circle cx="16" cy="19" r="8" fill="#72c1ef"/><path d="M10 19q4-4 7 0t5-1" fill="none"/>',
+	"iron":'<path fill="#fa8773" d="M11 3Q16 10 21 3L30 8 26 15 23 13V29H9V13L6 15 2 8Z"/><path fill="none" d="M11 3l5 8 5-8M16 11v17"/>',
+	"whites":'<path fill="#fffced" d="M11 3Q16 10 21 3L30 8 26 15 23 13V29H9V13L6 15 2 8Z"/>',
+	"clothesline":'<path d="M1 5q15 7 30 0" fill="none"/><path d="M5 7l9 2-2 15-9-2Z" fill="#8dd7f1"/><path d="M17 9l10-2 2 19-10 2Z" fill="#ff857a"/>',
+	"pot":'<path d="M5 13h22l-2 14H7ZM2 15h4m20 0h4" fill="#e86c4a"/><path d="M4 12q12-12 24 0ZM14 5h4" fill="#ffd360"/>',
+	"tea":'<path d="M5 12h17l-2 13H8ZM22 14q12 0-1 8M3 27h24" fill="#fff3d2"/><path d="M11 9Q5 5 11 2M17 9q-5-4 0-7" fill="none"/>',
+	"doorstep":'<path fill="#a56b42" d="M6 27V3h20v24ZM2 27h28v3H2Z"/><circle cx="20" cy="16" r="2" fill="#ffca5e"/>',
+	"garage":'<path fill="#dd9f62" d="M2 12L16 3l14 9v16H2Z"/><path fill="#cee4e9" d="M7 28V13h18v15ZM7 18h18M7 23h18"/>',
+	"car":'<path fill="#ffae43" d="M2 24v-8l5-3 3-7h12l4 7 4 3v8Z"/><path d="M7 13h19M5 18h4M23 18h4M6 24v3M26 24v3"/>',
+	"basement":'<path d="M3 26h26V11H3Z" fill="#b8844a"/><path d="M10 11V7h12v4M3 16h26M16 16v10"/>',
 	"alarm":'<path fill="#ff5844" d="M3 12Q1 0 12 4ZM20 4Q31 0 29 12Z"/><path d="M9 25l-3 4M23 25l3 4"/><circle cx="16" cy="17" r="11" fill="#fff5cc"/><path d="M16 10v7l5 3" fill="none"/>',
 	"pigeons":'<path fill="#b3d6e8" d="M2 24l8-8Q12 4 22 5Q29 6 26 16Q26 27 12 26Z"/><path fill="#577798" d="M4 19Q26 10 18 21L3 27Z"/><path fill="#ffbf38" d="M26 10l5 4-6 1z"/><circle cx="22" cy="10" r="1"/>',
 	"stairs":'<path fill="#ffc359" d="M3 27v-7h8v-7h8V6h10v21z"/>',
@@ -35,6 +45,7 @@ static var cache := {}
 const REAL_TOOLS := ["salt","soap","horn","glue","wrench","kettle","floor_soap","breaker","sofa","chair","detergent","dye","clothespin","bleach","chili","sugar","oil","paint","flashlight","keys"]
 
 static func get_icon(id: String) -> Texture2D:
+	id = {"roof_chair":"chair","roof_line":"clothesline","garage_step":"doorstep","fuse":"breaker"}.get(id,id)
 	if not cache.has(id) and id in REAL_TOOLS:
 		var path := "res://assets/art/tools/" + id + ".png"
 		if ResourceLoader.exists(path):

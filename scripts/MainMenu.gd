@@ -17,12 +17,12 @@ func _ready() -> void:
 	zoom.tween_property(bg,"scale",Vector2.ONE*1.045,7.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	zoom.tween_property(bg,"scale",Vector2.ONE,7.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
-	UI.label(self, Rect2(812, 344, 424, 52), "الحلقة الأولى  •  ليلة الماتش", 22, UI.PAPER)
+	UI.label(self, Rect2(812, 344, 424, 52), "اختار الحلقة", 22, UI.PAPER)
 	var buttons := [
 		UI.button(self, Rect2(854, 398, 330, 64), "الحلقة الأولى • ليلة الماتش", _play, true, 28),
 		
-		UI.button(self, Rect2(1026, 568, 158, 52), "تحدّي سريع", _fast, false, 16),
-		UI.sound_button(self, Rect2(854, 568, 158, 52)),
+		UI.button(self, Rect2(1026, 579, 158, 43), "ماتش سريع", _fast, false, 16),
+		UI.sound_button(self, Rect2(854, 579, 158, 43)),
 		UI.button(self, Rect2(854, 632, 158, 44), "الإعدادات", _settings, false, 16),
 		UI.button(self, Rect2(1026, 632, 158, 44), "صنّاع اللعبة", _credits, false, 16),
 		UI.button(self, Rect2(854, 470, 330, 50), "الحلقة التانية • يوم الغسيل", _episode2, false, 20),
@@ -41,7 +41,7 @@ func _ready() -> void:
 		tw.tween_property(b,"modulate:a",1.0,0.3).set_delay(0.12+i*0.1)
 
 	if GameState.best > 0:
-		UI.label(self, Rect2(812, 682, 424, 32), "أعلى نتيجة: %d" % GameState.best, 19, UI.GOLD)
+		UI.label(self, Rect2(1018, 682, 178, 32), "أعلى نتيجة: %d" % GameState.best, 16, UI.GOLD)
 
 func _play() -> void:
 	GameState.current_level = 1
@@ -59,6 +59,7 @@ func _episode2() -> void:
 	Transition.to_scene("res://scenes/Level1.tscn")
 
 func _fast() -> void:
+	GameState.current_level = 1
 	GameState.fast = true
 	Transition.to_scene("res://scenes/Level1.tscn")
 
@@ -70,8 +71,8 @@ func _help() -> void:
 	_help_box = UI.overlay(self, 410)
 	UI.label(_help_box, Rect2(0, 18, 580, 54), "إزاي تلعب؟", 30, UI.GOLD)
 	var txt := UI.label(_help_box, Rect2(34, 78, 512, 230),
-		"• جهّز ٥ مقالب تحت و٢ فوق قبل ما الوقت يخلص.\n" +
-		"• اطلع من جنب البلكونة وظبّط المنبّه وافتح عشّ الحمام.\n" +
+		"• لو عبده وقع في ٤ مقالب قبل نهاية الوقت تعدّي الحلقة. كمّل الـ٧ للفوز الكامل.\n" +
+		"• اختار الأداة في الشنطة عشان تعرف مكان المقلب. في حلقة العيد خد الدهان والمشابك فوق.\n" +
 		"• اثبت لحد ما الشريط يتملي، وراقب عبده وهو طالع.\n" +
 		"• استخبّى تحت السرير أو ورا الزرع قبل ما يشوفك.\n" +
 		"• الكيبورد: A/D للحركة • E للتفاعل • Space للاستخبا • 1-5 للشنطة",

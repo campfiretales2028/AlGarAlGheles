@@ -14,6 +14,12 @@ const SFX_DB := {
 }
 
 var music := AudioStreamPlayer.new()
+var ambience := AudioStreamPlayer.new()
+const EPISODE_PITCH := [1.0,1.0,1.06,0.94,1.12,0.88]
+
+func set_episode_music(episode: int) -> void:
+	music.pitch_scale = EPISODE_PITCH[episode]
+
 var _voices: Dictionary[String, AudioStreamPlayer] = {}
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_idx: int = 0
@@ -51,17 +57,15 @@ func _ready() -> void:
 	music.stream = preload("res://assets/audio/match.wav")
 	music.volume_db = -9
 	music.finished.connect(music.play)
-	music.pitch_scale = [1.0,1.0,1.06,0.94,1.12,0.88][GameState.current_level]
 	music.play()
-	var amb := AudioStreamPlayer.new()
-	amb.bus = "Music"
-	amb.stream = preload("res://assets/audio/ambience.wav")
-	amb.volume_db = -22
-	amb.finished.connect(amb.play)
-	add_child(amb)
-	amb.play()
+	ambience.bus = "Music"
+	ambience.stream = preload("res://assets/audio/ambience.wav")
+	ambience.volume_db = -22
+	ambience.finished.connect(ambience.play)
+	add_child(ambience)
+	ambience.play()
 	get_tree().auto_accept_quit = false
-	for speaker in ["abdo", "bassem"]:
+	for speaker in ["abdo", "bassem", "wife", "daughter", "bawab"]:
 		var channel := AudioStreamPlayer.new()
 		channel.bus = "Voice"
 		add_child(channel)
@@ -90,6 +94,9 @@ func play_voice(voice_id: String, interrupt: bool = true) -> bool:
 
 func speaking(speaker: String) -> bool:
 	return _voices[speaker].playing
+
+func stop_voice(speaker: String) -> void:
+	_voices[speaker].stop()
 
 # Bassem is the listener. Discard unheard lines so returning to the same
 # floor never brings back the middle of an old conversation.
@@ -190,6 +197,7 @@ func _cue(id: String) -> AudioStreamWAV:
 
 func silence() -> void:
 	music.stop()
+	ambience.stop()
 	stop_voices()
 	for player in _sfx_pool: player.stop()
 

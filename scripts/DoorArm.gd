@@ -9,7 +9,7 @@ var legs := AnimatedSprite2D.new()
 const INK := Color("#492317")
 const SHADE := Color("#a3532b")
 
-func setup(is_abdo: bool) -> void:
+func setup(is_abdo: bool, sprite: AnimatedSprite2D) -> void:
 	big = is_abdo
 	show_behind_parent = true
 	visible = false
@@ -30,15 +30,15 @@ void fragment() {
 	mask.shader = shader
 	mask.set_shader_parameter("arm_rect",Vector4(24,-115,-86,21) if big else Vector4(8,-99,-68,3))
 	mask.set_shader_parameter("hip",-71.0 if big else -57.0)
+	# Parent the overlay immediately so it is freed even if no door is touched.
+	sprite.add_child(legs)
+	legs.sprite_frames = sprite.sprite_frames
+	legs.animation = "walk"
 	legs.material = mask.duplicate()
 	legs.material.set_shader_parameter("legs_only",true)
 	legs.visible = false
 
 func step(sprite: AnimatedSprite2D, frame: int) -> void:
-	if not legs.get_parent():
-		sprite.add_child(legs)
-		legs.sprite_frames = sprite.sprite_frames
-		legs.animation = "walk"
 	legs.frame = frame
 	legs.flip_h = sprite.flip_h
 	legs.offset = sprite.offset

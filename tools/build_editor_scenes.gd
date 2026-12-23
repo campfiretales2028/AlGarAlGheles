@@ -124,7 +124,7 @@ func _frames(cfg: Dictionary) -> SpriteFrames:
 	ResourceSaver.save(frames, path)
 	return load(path)
 
-func _anim(anim_name: String, length: float, frames: SpriteFrames, height: float) -> Animation:
+static func _anim(anim_name: String, length: float, frames: SpriteFrames, height: float, floor_pad := -1) -> Animation:
 	var a := Animation.new()
 	a.length = length
 	a.loop_mode = Animation.LOOP_NONE if anim_name == "react" else Animation.LOOP_LINEAR
@@ -141,6 +141,7 @@ func _anim(anim_name: String, length: float, frames: SpriteFrames, height: float
 	# Every clip owns both axes and the foot anchor, even after a held reaction.
 	var cell_h := frames.get_frame_texture(anim_name,0).get_height()
 	var pad := 2 if anim_name == "walk" else (0 if cell_h == 936 else 8)
+	if floor_pad >= 0: pad = floor_pad
 	var scale_factor := height / (cell_h - pad)
 	for prop in ["scale","offset"]:
 		var track := a.add_track(Animation.TYPE_VALUE)
