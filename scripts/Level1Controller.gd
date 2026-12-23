@@ -405,6 +405,8 @@ var _npc_cooldown := 0.0
 var _npc_name := ""
 var _npc_kind := ""
 var _npc_pause := 0.0
+var _warn_active := false
+var _saved_hint := ""
 
 func _setup_episode(ep: int) -> void:
 	# Difficulty progression: faster Abdo, less time, extra watcher per episode.
@@ -476,9 +478,8 @@ func _update_npc(delta: float) -> void:
 		return
 	_npc.play("walk")
 	if randf() < delta * 0.08: _npc_pause = randf_range(0.8,1.8)
-	for dx in [340.0,620.0,900.0]:
-		if absf(_npc_x-dx) < 6.0 and _npc_cooldown > 0.0: pass
-		elif absf(_npc_x-dx) < 4.0: _npc_pause = maxf(_npc_pause,0.45)
+	for dx in [355.0,625.0,938.0]:
+		if absf(_npc_x-dx) < 4.0: _npc_pause = maxf(_npc_pause,0.45)
 	_npc_x += _npc_dir * 78.0 * delta
 	if _npc_x > 1050.0: _npc_dir = -1.0
 	if _npc_x < 220.0: _npc_dir = 1.0
@@ -526,6 +527,11 @@ func _episode_theme() -> void:
 		sign.add_theme_color_override("font_color",UI.GOLD)
 		_world_layer.add_child(sign)
 	if GameState.current_level == 4:
+		var floor_line := ColorRect.new()
+		floor_line.color = Color(0.25,0.16,0.1,0.85)
+		floor_line.position = Vector2(0,-6)
+		floor_line.size = Vector2(1280,6)
+		_world_layer.add_child(floor_line)
 		var sign := Label.new()
 		sign.text = "السطح • تنفيضة العيد"
 		sign.position = Vector2(560,-250)
@@ -791,7 +797,7 @@ func _build_ui() -> void:
 	setup_bar.hide()
 	route = UI.label(strip,Rect2(4,0,284,30),"",15,UI.GOLD)
 	var hints := {1:"٥ مقالب تحت و٢ فوق! ابدأ بالملح فوق البوتاجاز وبعدها دوس على البرّاد.",2:"يوم الغسيل! عبده أسرع وبسبوسة صاحية على طول — جهّز المقالب واستخبّى.",3:"عزومة المحشي! الحاجة سعاد بتلف في الشقة — لو شافتك هتنادي عبده!",4:"تنفيضة العيد! ندى بالموبايل على السطح — متخليهاش تصورك!",5:"اتحاد الملاك! عم حسن البواب في البدروم — أصعب حلقة!"}
-	_hint_label = UI.label(strip,Rect2(292,0,798,30),hints.get(GameState.current_level,hints[1]),15,UI.PAPER)
+	_hint_label = UI.label(strip,Rect2(292,0,798,30),hints.get(GameState.current_level,hints[1]),17,UI.PAPER)
 	var ep_names := {1:"الدور الأول",2:"الحلقة ٢ • يوم الغسيل",3:"الحلقة ٣ • عزومة المحشي",4:"الحلقة ٤ • تنفيضة العيد",5:"الحلقة ٥ • اتحاد الملاك"}
 	floor_label = UI.label(strip,Rect2(1100,0,170,30),ep_names.get(GameState.current_level,"الدور الأول"),16,UI.MINT)
 	UI.button(dock,Rect2(15,39,82,43),"توقيف",_pause,false,15)
@@ -1130,11 +1136,17 @@ func _update_player(delta: float) -> void:
 
 	var walking := player_walk_anim > 0.0
 	var tiptoe := upstairs == abdo_upstairs and abdo_stairs < 0 and walking and not player_hidden and _get_room_id(player_x) == _get_room_id(neighbor_x) and absf(player_x-neighbor_x) < 300.0
-	if upstairs == abdo_upstairs and not player_hidden and absf(player_x-neighbor_x) < 190.0 and abdo_stairs < 0:
+	var near: bool = upstairs == abdo_upstairs and not player_hidden and abdo_stairs < 0 and absf(player_x-neighbor_x) < (230.0 if _warn_active else 190.0)
+	if near and not _warn_active:
+		_saved_hint = _hint_label.text
+		AudioManager.play_sfx("tick")
+	if near:
 		_hint_label.text = "⚠️ عبده قريب! استخبى بسرعة!"
 		_hint_label.add_theme_color_override("font_color",UI.RED)
-	else:
+	elif _warn_active:
+		_hint_label.text = _saved_hint
 		_hint_label.add_theme_color_override("font_color",UI.PAPER)
+	_warn_active = near
 	if tiptoe:
 		_whistle_timer -= delta
 		if _whistle_timer <= 0.0:
