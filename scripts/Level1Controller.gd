@@ -494,14 +494,24 @@ func _build_world() -> void:
 	_slice_floor(bg,172)
 	_world_layer.add_child(bg)
 	if GameState.current_level == 5:
-		for spec in [["basement",905.0,64.0],["chair",1040.0,96.0],["basement",1160.0,58.0]]:
+		# Pre-rendered 3D objects (each rendered separately, converted to 2D
+		# sprites) with level logic: car = hide spot, tires/boxes/chair/
+		# wrench/paint = bump obstacles, door/fuse = prank targets.
+		for spec in [["car",300.0,430.0,3,false],["tires",905.0,120.0,4,true],["boxes",1015.0,140.0,4,true],["door",1145.0,120.0,3,false],["fuse",760.0,64.0,4,false],["wrench",860.0,70.0,5,true],["chair",1180.0,95.0,5,true],["paint",1085.0,62.0,5,true]]:
 			var ob := Sprite2D.new()
-			ob.texture = load("res://assets/art/tools/%s.png" % spec[0])
+			ob.texture = load("res://assets/art/props3d/%s.png" % spec[0])
 			ob.scale = Vector2.ONE * float(spec[2]) / ob.texture.get_width()
-			ob.position = Vector2(float(spec[1]), FLOOR_Y - float(spec[2]) * 0.32)
-			ob.z_index = 5
+			var h := ob.texture.get_height() * ob.scale.y
+			ob.position = Vector2(float(spec[1]), FLOOR_Y - h * 0.5 + 6.0)
+			if spec[0] == "fuse":
+				ob.position.y = 400.0
+			if spec[0] == "door":
+				ob.position.y = FLOOR_Y - h * 0.5
+			ob.z_index = int(spec[3])
+			ob.set_meta("object_id", spec[0])
 			_world_layer.add_child(ob)
-			_floor_obstacles.append(ob)
+			if bool(spec[4]):
+				_floor_obstacles.append(ob)
 	_power_overlay = ColorRect.new()
 	_power_overlay.color = Color(0.03,0.03,0.08,0.78)
 	_power_overlay.position = Vector2(500 if GameState.current_level == 5 else 570,160)
