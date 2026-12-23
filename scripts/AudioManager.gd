@@ -51,7 +51,15 @@ func _ready() -> void:
 	music.stream = preload("res://assets/audio/match.wav")
 	music.volume_db = -9
 	music.finished.connect(music.play)
+	music.pitch_scale = [1.0,1.0,1.06,0.94,1.12,0.88][GameState.current_level]
 	music.play()
+	var amb := AudioStreamPlayer.new()
+	amb.bus = "Music"
+	amb.stream = preload("res://assets/audio/ambience.wav")
+	amb.volume_db = -22
+	amb.finished.connect(amb.play)
+	add_child(amb)
+	amb.play()
 	get_tree().auto_accept_quit = false
 	for speaker in ["abdo", "bassem"]:
 		var channel := AudioStreamPlayer.new()
