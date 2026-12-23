@@ -950,7 +950,9 @@ func _update_route() -> void:
 
 func _update_thought() -> void:
 	var idx := (neighbor_routine_idx + (1 if neighbor_wait_timer > 0 else 0)) % neighbor_routine.size()
-	_hud_thought_icon.texture = Icons.get_icon(neighbor_routine[idx].target)
+	var tid: String = neighbor_routine[idx].target
+	var icon_map := {"washer":"detergent","whites":"dye","clothesline":"clothespin","iron":"bleach","pot":"chili","tea":"sugar","doorstep":"oil","roof_chair":"paint","garage":"keys","basement":"flashlight"}
+	_hud_thought_icon.texture = Icons.get_icon(icon_map.get(tid,tid))
 
 func _exit_tree() -> void:
 	AudioManager.stop_voices()
