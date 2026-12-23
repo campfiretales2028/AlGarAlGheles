@@ -7,8 +7,8 @@ const ITEMS := {
 	4: [["paint","roof_chair"],["clothespin","roof_line"],["bleach","iron"],["soap","floor_soap"],["glue","chair"]],
 	5: [["keys","garage"],["flashlight","basement"],["oil","garage_step"],["wrench","fuse"],["horn","car"]]
 }
-const APARTMENT := [Vector2(118,452),Vector2(242,458),Vector2(397,432),Vector2(784,466),Vector2(1216,516)]
-const BASEMENT := [Vector2(131,469),Vector2(350,419),Vector2(560,459),Vector2(706,466),Vector2(1192,450)]
+const APARTMENT := [Vector2(66,452),Vector2(242,458),Vector2(397,432),Vector2(816,466),Vector2(1216,516)]
+const BASEMENT := [Vector2(66,469),Vector2(350,419),Vector2(560,459),Vector2(660,466),Vector2(1192,450)]
 # Place, position, voice, reaction animation and sound family.
 const DEST := {
 	"kettle":["kitchen",Vector2(72,370),"abdo_prank_tea","kettle"],

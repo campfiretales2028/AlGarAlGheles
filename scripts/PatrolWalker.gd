@@ -1,5 +1,5 @@
 extends Node2D
-## Runtime uses only the orthographic renders baked by tools/render_patrol.gd.
+## Six full-body poses aligned by tools/render_patrol.gd.
 const SPEED := 78.0
 var phase := 0.0
 var step_length: float

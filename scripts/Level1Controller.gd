@@ -494,7 +494,7 @@ func _build_world() -> void:
 	_slice_floor(bg,172)
 	_world_layer.add_child(bg)
 	if GameState.current_level == 5:
-		for spec in [["wrench",905.0,64.0],["chair",1040.0,96.0],["paint",1160.0,58.0]]:
+		for spec in [["basement",905.0,64.0],["chair",1040.0,96.0],["basement",1160.0,58.0]]:
 			var ob := Sprite2D.new()
 			ob.texture = load("res://assets/art/tools/%s.png" % spec[0])
 			ob.scale = Vector2.ONE * float(spec[2]) / ob.texture.get_width()
@@ -654,11 +654,14 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 		prop.position = Vector2(data.x,data.y)
 		prop.z_index = 5
 		_world_layer.add_child(prop)
-	if not scene_prop:
-		prop.position = Vector2(data.x,data.y)
 	if kind == "target":
 		prop.visible = false # destination is drawn by its action button
 	if kind == "pickup":
+		# Authored props and episode-specific pickups share one presentation.
+		prop.texture = Icons.get_icon(data.id)
+		prop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		prop.scale = Vector2.ONE*58.0/prop.texture.get_width()
+		prop.z_index = 8
 		var contact := Polygon2D.new()
 		var pts := PackedVector2Array()
 		for i in 24:
@@ -1540,32 +1543,33 @@ func _collect_animation(data: Dictionary) -> void:
 	if _prop_glows.has(key): _prop_glows[key].visible = false
 	if _prop_shadows.has(key): _prop_shadows[key].visible = false
 	if prop == null:
-		_fly_to_bag(data)
+		_fly_to_bag(data,_world_layer.get_global_transform_with_canvas()*Vector2(data.x,data.y))
 		return
 	prop.z_index = 12
-	var hand := Vector2(player_x + (26.0 if _player_sprite.scale.x >= 0 else -26.0), FLOOR_Y - 96.0)
+	var hand := _world_layer.to_global(Vector2(player_x + 26.0*player_facing, FLOOR_Y - 96.0))
 	var tw := prop.create_tween().set_parallel()
-	tw.tween_property(prop,"position",hand,0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(prop,"global_position",hand,0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(prop,"scale",prop.get_meta("base_scale")*0.55,0.32)
 	tw.chain().tween_callback(func():
 		prop.visible = false
-		_fly_to_bag(data))
+		_fly_to_bag(data,prop.get_global_transform_with_canvas().origin))
 
-func _fly_to_bag(data: Dictionary) -> void:
+func _fly_to_bag(data: Dictionary, start: Vector2) -> void:
+	var slot := inventory.find(data.id)
+	if slot < 0: return
 	var sprite := Sprite2D.new()
 	sprite.texture = Icons.get_icon(data.id)
-	sprite.position = _world_layer.get_global_transform_with_canvas()*Vector2(data.x,data.y)
-	sprite.scale = Vector2.ONE*46/sprite.texture.get_width()
+	sprite.position = start
+	sprite.scale = Vector2.ONE*32/sprite.texture.get_width()
 	sprite.z_index = 40
 	_ui_layer.add_child(sprite)
-	var slot := clampi(inventory.size()-1,0,4)
 	var target := _inv_buttons[slot].get_global_rect().get_center()
 	var tw := sprite.create_tween()
 	tw.tween_property(sprite,"position",Vector2((sprite.position.x+target.x)/2.0,maxf(22,minf(sprite.position.y,target.y)-110.0)),0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(sprite,"position",target,0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(sprite,"scale",Vector2.ONE*32/sprite.texture.get_width(),0.34)
 	tw.tween_callback(func():
 		sprite.queue_free()
+		if inventory.find(data.id) != slot: return
 		var btn := _inv_buttons[slot]
 		btn.pivot_offset = btn.size/2
 		btn.scale = Vector2.ONE*1.18

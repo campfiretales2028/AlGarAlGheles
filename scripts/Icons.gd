@@ -42,7 +42,12 @@ const PATHS := {
 }
 static var cache := {}
 
-const REAL_TOOLS := ["salt","soap","horn","glue","wrench","kettle","floor_soap","breaker","sofa","chair","detergent","dye","clothespin","bleach","chili","sugar","oil","paint","flashlight","keys"]
+const REAL_TOOLS := [
+	"salt","soap","horn","glue","wrench","kettle","floor_soap","breaker","sofa","chair",
+	"detergent","dye","clothespin","bleach","chili","sugar","oil","paint","flashlight","keys",
+	"washer","clothesline","whites","iron","pot","tea","doorstep","garage","car","basement",
+	"alarm","pigeons"
+]
 
 static func get_icon(id: String) -> Texture2D:
 	id = {"roof_chair":"chair","roof_line":"clothesline","garage_step":"doorstep","fuse":"breaker"}.get(id,id)

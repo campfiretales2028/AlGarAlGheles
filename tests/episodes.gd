@@ -26,6 +26,19 @@ func run() -> void:
 		previous_legs = weakref(level._player_sprite.door_arm.legs)
 		check(is_equal_approx(audio.music.pitch_scale,[1.0,1.06,0.94,1.12,0.88][ep-1]),"Music pitch in episode %d" % ep)
 		check(level.pickups.size() == 5 and level.prank_targets.size() == 7,"Episode %d data" % ep)
+		for item in level.pickups:
+			var prop = level._world_props["pickup_"+item.id]
+			check(prop.texture.resource_path == "res://assets/art/tools/"+item.id+".png","Missing pickup art "+item.id)
+			check(is_equal_approx(prop.texture.get_width()*prop.scale.x,58.0),"Pickup size "+item.id)
+			check(prop.z_index > level._player_sprite.z_index,"Pickup hidden by Bassem "+item.id)
+			level.inventory.append(item.id)
+			level._refresh_inventory_ui()
+			check(level._inv_buttons[level.inventory.size()-1].icon == prop.texture,"Bag art mismatch "+item.id)
+		level.inventory.clear()
+		level._refresh_inventory_ui()
+		for target in level.prank_targets:
+			var icon = level._world_badges["target_"+target.id].icon
+			check(icon != null and icon.resource_path.begins_with("res://assets/art/tools/"),"Missing target art "+target.id)
 		for key in level._world_badges:
 			var button = level._world_badges[key]
 			for other in level._world_badges:
@@ -52,12 +65,12 @@ func run() -> void:
 		level.upstairs = false
 		if ep >= 3:
 			var walker = level._npc
-			check(walker.sprite.sprite_frames.get_frame_count("walk") == 24,"Missing rendered strides")
+			check(walker.sprite.sprite_frames.get_frame_count("walk") == 6,"Missing rendered strides")
 			var seen := {}
-			for frame in 24:
-				walker.advance(walker.step_length/12,1.0/24,1)
+			for frame in 6:
+				walker.advance(walker.step_length/3,1.0/6,1)
 				seen[walker.sprite.frame] = true
-			check(seen.size() == 24,"Skipped walk frames")
+			check(seen.size() == 6,"Skipped walk frames")
 			walker.advance(0,0.3,1)
 			check(walker.sprite.animation == "idle" and walker.position.y == level.FLOOR_Y,"Patrol should start standing")
 			for direction in [1.0,-1.0]:

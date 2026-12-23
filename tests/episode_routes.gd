@@ -4,7 +4,7 @@ const RUNS := {
 	2:["pickup_detergent","target_washer","pickup_soap","pickup_clothespin","target_floor_soap","hide_wardrobe","wait","pickup_dye","target_whites","pickup_bleach","target_clothesline","target_iron"],
 	3:["pickup_chili","target_pot","pickup_sugar","target_tea","pickup_oil","target_doorstep","hide_wardrobe","wait","pickup_soap","pickup_horn","target_sofa","target_floor_soap"],
 	4:["pickup_paint","pickup_clothespin","pickup_bleach","target_iron","hide_wardrobe","wait","pickup_soap","pickup_glue","target_chair","target_floor_soap"],
-	5:["pickup_keys","target_garage","pickup_flashlight","pickup_oil","hide_wardrobe","wait","pickup_wrench","target_fuse","target_garage_step","pickup_horn","target_basement","target_car"]
+	5:["pickup_keys","target_garage","pickup_flashlight","pickup_oil","hide_wardrobe","wait","pickup_wrench","target_fuse","target_garage_step","pickup_horn","target_basement","target_car","hide_wardrobe","wait"]
 }
 
 func run():

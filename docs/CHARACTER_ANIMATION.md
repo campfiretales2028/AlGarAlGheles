@@ -24,16 +24,14 @@ The preview writes a contact sheet to `.godot/poses.png`. Check the silhouettes,
 
 ## Souad, Nada and Hassan
 
-The patrol characters have a separate Godot 3D rig in `tools/patrol_rig.gd`. Its geometry uses the rightmost pose on each original sheet as the side-view costume texture. The camera is fixed for a side view. The rig solves the legs in 3D and rotates the feet and torso independently. Hands and handheld props remain part of the torso texture.
-
-Run the render command with a graphics device after importing the project.
+The patrol characters use six illustrated full-body poses each in `assets/art/sprites/patrol_walk.png` and separate standing poses in `patrol_idle.png`. The rows follow episode order. The packer aligns the hips and feet using measured source coordinates, just like the Level 1 builder. Update GAPS, HIPS, FLOORS and IDLE_X when changing these sheets.
 
 ```powershell
-godot_v4.8-stable_win64_console --rendering-method gl_compatibility -s tools/render_patrol.gd
+godot_v4.8-stable_win64_console --headless -s tools/render_patrol.gd
 godot_v4.8-stable_win64_console --headless -s tests/episodes.gd
 godot_v4.8-stable_win64_console --headless -s tests/episode_routes.gd
 ```
 
-Inspect `.godot/patrol.png` for clipped toes, detached clothing and extra silhouettes. Each role has 24 stride samples and one standing pose. Keep both generated resources per role in `assets/art/sprites` together. The render script uses the main character builder’s animation tracks and stores each atlas inside its SpriteFrames resource.
+Keep both generated resources per role in `assets/art/sprites` together. The packer uses the main character builder’s animation tracks and stores each atlas inside its SpriteFrames resource. The earlier procedural rig remains available for comparison with `godot_v4.8-stable_win64_console -s tools/render_patrol.gd -- --rig-preview`. That command only writes a contact sheet to `.godot/patrol.png`.
 
 `scripts/PatrolWalker.gd` advances the clip using distance traveled. The reference speed of 78 pixels per second sets the duration at bake time. Rebuild the resources if changing that reference. Runtime speed adjustments can change movement distance without rebaking.
