@@ -36,6 +36,8 @@ var win_delay_timer: float = -1.0
 # Player
 var player_x: float = 150.0
 var player_target_x: float = 150.0
+var _floor_obstacles: Array = []
+var _bump_cooldown := 0.0
 var player_facing: int = 1
 var player_walk_anim: float = 0.0
 var inventory: Array[String] = []
@@ -492,22 +494,14 @@ func _build_world() -> void:
 	_slice_floor(bg,172)
 	_world_layer.add_child(bg)
 	if GameState.current_level == 5:
-		# Concrete walk lane: covers painted tool bases so Bassem walks in
-		# front of the storage, not on top of it.
-		var lane := ColorRect.new()
-		lane.color = Color(0.23,0.20,0.17,0.92)
-		lane.position = Vector2(0,FLOOR_Y-14)
-		lane.size = Vector2(VIEW_W,64)
-		lane.z_index = 2
-		lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_world_layer.add_child(lane)
-		var lane_edge := ColorRect.new()
-		lane_edge.color = Color(0.45,0.38,0.28,0.9)
-		lane_edge.position = Vector2(0,FLOOR_Y-16)
-		lane_edge.size = Vector2(VIEW_W,3)
-		lane_edge.z_index = 2
-		lane_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_world_layer.add_child(lane_edge)
+		for spec in [["wrench",905.0,64.0],["chair",1040.0,96.0],["paint",1160.0,58.0]]:
+			var ob := Sprite2D.new()
+			ob.texture = load("res://assets/art/tools/%s.png" % spec[0])
+			ob.scale = Vector2.ONE * float(spec[2]) / ob.texture.get_width()
+			ob.position = Vector2(float(spec[1]), FLOOR_Y - float(spec[2]) * 0.32)
+			ob.z_index = 5
+			_world_layer.add_child(ob)
+			_floor_obstacles.append(ob)
 	_power_overlay = ColorRect.new()
 	_power_overlay.color = Color(0.03,0.03,0.08,0.78)
 	_power_overlay.position = Vector2(500 if GameState.current_level == 5 else 570,160)
@@ -1103,6 +1097,18 @@ func _update_catch(delta: float) -> void:
 			_finish_level(false)
 
 func _update_player(delta: float) -> void:
+	_bump_cooldown = maxf(0.0, _bump_cooldown - delta)
+	var speed_factor := 1.0
+	if not upstairs:
+		for ob in _floor_obstacles:
+			if absf(player_x - ob.position.x) < 46.0:
+				speed_factor = 0.35
+				ob.rotation = sin(Time.get_ticks_msec() * 0.03) * 0.08
+				if _bump_cooldown <= 0.0:
+					_bump_cooldown = 0.8
+					AudioManager.play_sfx("click")
+			else:
+				ob.rotation = move_toward(ob.rotation, 0.0, delta * 2.0)
 	var dir := 0.0
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		dir -= 1.0
@@ -1113,14 +1119,14 @@ func _update_player(delta: float) -> void:
 		if player_hidden:
 			_toggle_hide("")
 		_pending_action.clear()
-		_player_sprite.move_and_collide(Vector2(dir*PLAYER_SPEED*delta,0))
+		_player_sprite.move_and_collide(Vector2(dir*PLAYER_SPEED*speed_factor*delta,0))
 		player_x = clampf(_player_sprite.position.x,55.0,VIEW_W-55.0)
 		player_target_x = player_x
 		player_facing = 1 if dir > 0 else -1
 		player_walk_anim += delta * 12.0
 	elif absf(player_target_x - player_x) > 8.0:
 		var step_dir := signf(player_target_x - player_x)
-		_player_sprite.move_and_collide(Vector2(step_dir*minf(PLAYER_SPEED*delta,absf(player_target_x-player_x)),0))
+		_player_sprite.move_and_collide(Vector2(step_dir*minf(PLAYER_SPEED*speed_factor*delta,absf(player_target_x-player_x)),0))
 		player_x = _player_sprite.position.x
 		player_facing = 1 if step_dir > 0 else -1
 		player_walk_anim += delta * 12.0
