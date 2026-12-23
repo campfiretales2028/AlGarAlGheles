@@ -491,6 +491,23 @@ func _build_world() -> void:
 	bg.scale = Vector2(1280,706)/bg.texture.get_size()
 	_slice_floor(bg,172)
 	_world_layer.add_child(bg)
+	if GameState.current_level == 5:
+		# Concrete walk lane: covers painted tool bases so Bassem walks in
+		# front of the storage, not on top of it.
+		var lane := ColorRect.new()
+		lane.color = Color(0.23,0.20,0.17,0.92)
+		lane.position = Vector2(0,FLOOR_Y-14)
+		lane.size = Vector2(VIEW_W,64)
+		lane.z_index = 2
+		lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_world_layer.add_child(lane)
+		var lane_edge := ColorRect.new()
+		lane_edge.color = Color(0.45,0.38,0.28,0.9)
+		lane_edge.position = Vector2(0,FLOOR_Y-16)
+		lane_edge.size = Vector2(VIEW_W,3)
+		lane_edge.z_index = 2
+		lane_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_world_layer.add_child(lane_edge)
 	_power_overlay = ColorRect.new()
 	_power_overlay.color = Color(0.03,0.03,0.08,0.78)
 	_power_overlay.position = Vector2(500 if GameState.current_level == 5 else 570,160)
