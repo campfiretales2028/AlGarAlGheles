@@ -476,6 +476,9 @@ func _update_npc(delta: float) -> void:
 		return
 	_npc.play("walk")
 	if randf() < delta * 0.08: _npc_pause = randf_range(0.8,1.8)
+	for dx in [340.0,620.0,900.0]:
+		if absf(_npc_x-dx) < 6.0 and _npc_cooldown > 0.0: pass
+		elif absf(_npc_x-dx) < 4.0: _npc_pause = maxf(_npc_pause,0.45)
 	_npc_x += _npc_dir * 78.0 * delta
 	if _npc_x > 1050.0: _npc_dir = -1.0
 	if _npc_x < 220.0: _npc_dir = 1.0
@@ -487,6 +490,7 @@ func _update_npc(delta: float) -> void:
 		_npc_pause = 1.2
 		_npc.flip_h = player_x < _npc_x
 		AudioManager.play_voice(_npc_kind + "_alert")
+		_pop(neighbor_x, "!", UI.RED)
 		if not abdo_upstairs and abdo_stairs < 0:
 			neighbor_wait_timer = 0.0
 
@@ -701,7 +705,7 @@ func _badge(kind: String, data: Dictionary, fill: Color) -> void:
 	prop.set_meta("base_scale",prop.scale)
 	prop.set_meta("base_y",data.y)
 	_world_props[key] = prop
-	var b := UI.button(_world_layer,Rect2(data.x-34,data.y-34,68,68),"",_queue_interaction.bind(kind,data))
+	var b := UI.button(_world_layer,Rect2(data.x-52,data.y-52,104,104),"",_queue_interaction.bind(kind,data))
 	UI.paint(b,Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,0),34)
 	for state in ["normal","hover","pressed","disabled","focus"]:
 		var sb: StyleBoxFlat = b.get_theme_stylebox(state).duplicate()
@@ -1126,6 +1130,11 @@ func _update_player(delta: float) -> void:
 
 	var walking := player_walk_anim > 0.0
 	var tiptoe := upstairs == abdo_upstairs and abdo_stairs < 0 and walking and not player_hidden and _get_room_id(player_x) == _get_room_id(neighbor_x) and absf(player_x-neighbor_x) < 300.0
+	if upstairs == abdo_upstairs and not player_hidden and absf(player_x-neighbor_x) < 190.0 and abdo_stairs < 0:
+		_hint_label.text = "⚠️ عبده قريب! استخبى بسرعة!"
+		_hint_label.add_theme_color_override("font_color",UI.RED)
+	else:
+		_hint_label.add_theme_color_override("font_color",UI.PAPER)
 	if tiptoe:
 		_whistle_timer -= delta
 		if _whistle_timer <= 0.0:
