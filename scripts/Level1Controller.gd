@@ -522,7 +522,7 @@ func _episode_theme() -> void:
 	if GameState.current_level == 5:
 		var sign := Label.new()
 		sign.text = "البدروم • الجراش"
-		sign.position = Vector2(560,180)
+		sign.position = Vector2(480,150)
 		sign.add_theme_font_size_override("font_size",26)
 		sign.add_theme_color_override("font_color",UI.GOLD)
 		_world_layer.add_child(sign)
@@ -631,6 +631,14 @@ func _build_actors() -> void:
 	_camera = ApartmentCamera.new()
 	add_child(_camera)
 	_camera.make_current()
+	# Hide authored scene props that are not part of this episode.
+	var active := {}
+	for p in pickups: active["pickup_"+p.id] = true
+	for t in prank_targets: active["target_"+t.id] = true
+	var props_node := get_node_or_null("Props")
+	if props_node:
+		for child in props_node.get_children():
+			if not active.has(child.name): child.visible = false
 	for p in pickups: _badge("pickup",p,UI.GOLD)
 	for t in prank_targets:
 		if not t.get("upper",false): _badge("target",t,Color("#aedcff"))
