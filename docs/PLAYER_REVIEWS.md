@@ -9,3 +9,6 @@
 8. Colorblind: "الأحمر والأخضر" -> icons+text not color only
 9. NfH veteran: "أقصر من الأصلية" -> 5 episodes, more coming
 10. Streamer: "عايز لحظات مضحكة" -> reactions, rage meter
+
+## Replay surprise (2026-12-23)
+- Teen/veteran: fixed pranks lose surprise -> one random golden prank per run (+500), named in the opening hint and glowing gold in-world; changes every replay.

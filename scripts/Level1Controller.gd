@@ -136,6 +136,8 @@ var shadow_n: Polygon2D
 var elapsed := 0.0
 var reaction := ""
 var streak := 0
+var golden_prank_id := "" # one random prank per run is golden (+500): replay surprise
+var golden_done := false
 var combo_time := 0.0
 var bonus := 0
 var speed_button: Button
@@ -386,6 +388,7 @@ func _ready() -> void:
 	if GameState.fast: time_left = 90
 	if GameState.current_level >= 2:
 		_setup_episode(GameState.current_level)
+	_pick_golden_prank()
 	_build_world()
 	_build_upstairs()
 	_episode_theme()
@@ -395,6 +398,8 @@ func _ready() -> void:
 	_update_badge_highlights()
 	_update_route()
 	_sync_hearing()
+	if golden_prank_id != "":
+		_hint_label.text = "⭐ المقلب الذهبي المرة دي: " + GameState.get_target_name(golden_prank_id) + " (+٥٠٠) — وبيتبدّل كل مرة تلعب!"
 	_say_bassem("bassem_intro" if GameState.current_level == 1 else "bassem_intro%d" % GameState.current_level, 4.5)
 	_update_bubbles(0)
 
@@ -407,6 +412,10 @@ var _npc_kind := ""
 var _npc_pause := 0.0
 var _warn_active := false
 var _saved_hint := ""
+
+func _pick_golden_prank() -> void:
+	if prank_targets.is_empty(): return
+	golden_prank_id = prank_targets[randi() % prank_targets.size()].id
 
 func _setup_episode(ep: int) -> void:
 	# Difficulty progression: faster Abdo, less time, extra watcher per episode.
@@ -1272,6 +1281,10 @@ func _check_armed_trap(target_id: String) -> bool:
 				streak += 1
 				combo_time = 12
 				bonus += (streak-1)*100
+				if target_id == golden_prank_id and not golden_done:
+					golden_done = true
+					bonus += 500
+					_pop(neighbor_x,"⭐ مقلب ذهبي +٥٠٠",UI.GOLD,abdo_upstairs)
 				_pop(neighbor_x,"+%d%%   × %d" % [rage-previous_rage,streak],UI.GOLD,abdo_upstairs)
 				neighbor_stun_timer = 2.6
 				if upstairs == abdo_upstairs and absf(neighbor_x-_camera.position.x)<420:
@@ -1478,7 +1491,7 @@ func _update_badge_highlights() -> void:
 		var is_ready := inventory.has(t.needs)
 		var glow: Sprite2D = _prop_glows["target_"+t.id]
 		var prop: Sprite2D = _world_props["target_"+t.id]
-		glow.modulate = Color(UI.MINT,0.55) if t.armed else (Color(UI.GOLD,0.5+0.15*sin(elapsed*7)) if is_ready and selected_item == t.needs else Color(1,1,1,0))
+		glow.modulate = Color(UI.MINT,0.55) if t.armed else (Color(UI.GOLD,0.65+0.25*sin(elapsed*7)) if t.id == golden_prank_id and not golden_done else (Color(UI.GOLD,0.5+0.15*sin(elapsed*7)) if is_ready and selected_item == t.needs else Color(1,1,1,0)))
 	for h in hiding_spots:
 		if h.get("upper",false): continue
 		var prop: Sprite2D = _world_props["hide_"+h.id]
@@ -1625,10 +1638,10 @@ func _burst(x: float, id: String) -> void:
 	_particles(Vector2(x,_abdo_y(413)),theme[0],26,theme[1],240.0,300.0 if id != "kettle" else -60.0)
 	_particles(Vector2(x,_abdo_y(413)),"star",14,UI.GOLD,200.0)
 	_ring(Vector2(x,_abdo_y(413)),theme[1],86.0)
-	var prop := {"alarm":"alarm","pigeons":"pigeons","floor_soap":"floor_soap","breaker":"breaker","kettle":"salt","chair":"glue","sofa":"horn"}
+	var prop := {"alarm":"alarm","pigeons":"pigeons","floor_soap":"floor_soap","breaker":"breaker","kettle":"salt","chair":"glue","sofa":"horn","washer":"detergent","iron":"bleach","whites":"dye","clothesline":"clothespin","pot":"chili","tea":"sugar","doorstep":"oil","roof_chair":"paint","garage":"keys","basement":"flashlight"}
 	for i in 11:
 		var sprite := Sprite2D.new()
-		sprite.texture = Icons.get_icon(prop[id] if i%3 == 0 else "star")
+		sprite.texture = Icons.get_icon(prop.get(id,"star") if i%3 == 0 else "star")
 		sprite.position = Vector2(x,_abdo_y(413))
 		sprite.scale = Vector2.ONE*randf_range(0.18,0.34)
 		_world_layer.add_child(sprite)
@@ -1770,7 +1783,7 @@ func _finish_level(won: bool) -> void:
 			var tw := star.create_tween().set_parallel()
 			tw.tween_property(star,"scale",Vector2.ONE,0.5).set_delay(0.25+i*0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_property(star,"rotation",0.0,0.5).set_delay(0.25+i*0.28)
-	UI.label(box,Rect2(0,175,580,42),"الغيظ %d%%   •   المقالب %d من 7   •   مكافأة التتابع %d" % [rage,pranks_triggered,bonus],19)
+	UI.label(box,Rect2(0,175,580,42),"الغيظ %d%%   •   المقالب %d من 7   •   مكافأة %d%s" % [rage,pranks_triggered,bonus,"   •   ⭐ الذهبي اتعمل!" if golden_done else ""],19)
 	UI.label(box,Rect2(0,226,580,42),"النتيجة   %d" % score,26,UI.MINT)
 	UI.label(box,Rect2(0,273,580,40),"أعلى نتيجة   %d" % GameState.best,18)
 	UI.button(box,Rect2(300,333,225,58),"العب تاني",_retry,true)

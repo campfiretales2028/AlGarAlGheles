@@ -10,6 +10,9 @@ func _init() -> void:
 		if level.pickups.size() != 5 or level.prank_targets.size() != 7:
 			ok = false
 			push_error("Episode %d data wrong" % ep)
+		if not level.prank_targets.any(func(t): return t.id == level.golden_prank_id):
+			ok = false
+			push_error("Episode %d golden prank missing" % ep)
 		for t in level.prank_targets:
 			if t.needs != "" and not level.pickups.any(func(p): return p.id == t.needs):
 				ok = false
